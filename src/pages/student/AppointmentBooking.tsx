@@ -19,9 +19,9 @@ import {
 } from 'lucide-react';
 
 export const AppointmentBooking: React.FC = () => {
-  const { counselors, appointments, bookAppointment } = useMindBridge();
+  const { counselors, appointments, bookAppointment, activeUser } = useMindBridge();
   
-  const [selectedCounselorId, setSelectedCounselorId] = useState(counselors[0]?.id || '');
+  const [selectedCounselorId, setSelectedCounselorId] = useState(counselors[0]?.id || 'CNS-201');
   const [selectedSlot, setSelectedSlot] = useState('');
   const [selectedDate, setSelectedDate] = useState(
     new Date(Date.now() + 86400000).toISOString().split('T')[0] // tomorrow default
@@ -48,8 +48,8 @@ export const AppointmentBooking: React.FC = () => {
     }
 
     bookAppointment({
-      studentId: 'STU-CURRENT',
-      studentName: 'Amit R. (Anonymous ID: STU-CURRENT)',
+      studentId: activeUser.id || 'STU-101',
+      studentName: `${activeUser.name} (${activeUser.id || 'STU-101'})`,
       counselorId: selectedCounselorId,
       date: selectedDate,
       timeSlot: selectedSlot,
@@ -67,7 +67,7 @@ export const AppointmentBooking: React.FC = () => {
 
   // Get student's appointments
   const upcomingList = appointments.filter(
-    ap => ap.studentId === 'STU-CURRENT' || ap.studentId === 'STU-4912' || ap.studentId === 'STU-9921'
+    ap => ap.studentId === activeUser.id || ap.studentId === 'STU-101' || ap.studentId === 'STU-102'
   );
 
   const mockPastHistory = [
@@ -180,19 +180,19 @@ export const AppointmentBooking: React.FC = () => {
                   />
                 </div>
 
-                {/* Slots Grid */}
+                {/* Scrollable Time Picker */}
                 <div className="space-y-1.5">
-                  <label className="block font-semibold text-slate-700">Available Slots</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {activeCounselor.availability.map((slot, idx) => (
+                  <label className="block font-semibold text-slate-700">Select Time Slot (Scrollable)</label>
+                  <div className="flex gap-2 overflow-x-auto pb-2 pt-1 scrollbar-thin scrollbar-thumb-slate-200">
+                    {['09:00 - 10:00', '10:00 - 11:00', '11:00 - 12:00', '14:00 - 15:00', '15:00 - 16:00', '16:00 - 17:00', '17:00 - 18:00'].map((slot, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => setSelectedSlot(slot)}
-                        className={`py-2 px-2 border rounded-lg text-center font-medium transition-all ${
+                        className={`flex-shrink-0 px-4 py-2.5 border rounded-xl text-center text-xs font-bold transition-all ${
                           selectedSlot === slot
-                            ? 'bg-gov-blue-600 border-gov-blue-600 text-white shadow-sm'
-                            : 'bg-white text-slate-700 border-slate-200 hover:border-gov-blue-400'
+                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
+                            : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400 hover:bg-slate-50'
                         }`}
                       >
                         {slot}

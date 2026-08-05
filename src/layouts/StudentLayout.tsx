@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from '../components/shared/Sidebar';
 import { Navbar } from '../components/shared/Navbar';
-import { RoleSwitcher } from '../components/shared/RoleSwitcher';
 import { ConsentBanner } from '../components/shared/ConsentBanner';
 import { useMindBridge } from '../context/MindBridgeContext';
 import { AlertTriangle, PhoneCall, X } from 'lucide-react';
@@ -80,7 +79,6 @@ export const StudentLayout: React.FC = () => {
       </div>
 
       {/* Shared Utilities for Demo */}
-      <RoleSwitcher />
       <ConsentBanner />
     </div>
   );

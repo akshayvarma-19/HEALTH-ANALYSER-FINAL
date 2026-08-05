@@ -9,29 +9,26 @@ import {
   Users,
   CalendarCheck,
   UserCheck2,
-  Clock,
   AlertOctagon,
   Calendar,
   ChevronRight,
   Sparkles,
-  PhoneCall
+  MessageSquareWarning,
+  FolderHeart
 } from 'lucide-react';
 
 export const CounselorDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { queue, appointments, counselors, assessments } = useMindBridge();
+  const { queue, appointments, assessments, complaints, activeUser } = useMindBridge();
 
-  const totalWaiting = queue.length;
-  const highRiskCount = queue.filter(q => q.riskLevel === 'High').length;
-  
-  // Scheduled today
-  const todayStr = new Date().toISOString().split('T')[0];
-  const scheduledToday = appointments.filter(ap => ap.date === todayStr && ap.status === 'Approved');
+  const totalAppointments = appointments.length;
+  const pendingComplaints = complaints.filter(c => c.status !== 'Resolved').length;
+  const activeCasesCount = assessments.length;
 
-  // Priority Cases (Score under 50 or is crisis)
+  // Priority Cases (Score under 60 or is crisis)
   const priorityCasesList = assessments
     .filter(a => a.wellnessScore < 60 || a.isCrisis)
-    .slice(0, 3);
+    .slice(0, 4);
 
   return (
     <div className="space-y-6">
@@ -39,146 +36,117 @@ export const CounselorDashboard: React.FC = () => {
       <div className="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-soft">
         <div className="space-y-1">
           <h2 className="text-xl md:text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <span>Welcome, Counselor</span>
-            <UserCheck2 className="h-6 w-6 text-gov-blue-600" />
+            <span>Welcome, {activeUser.name}</span>
+            <UserCheck2 className="h-6 w-6 text-indigo-600" />
           </h2>
-          <p className="text-xs text-slate-500 font-medium">Campus Counseling Unit • Online Shift: 09:00 - 18:00</p>
+          <p className="text-xs text-slate-500 font-medium">Campus Counseling Unit • Active Shift: 09:00 - 18:00 ({activeUser.id})</p>
         </div>
         <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs font-semibold text-slate-700">
           <span className="h-2.5 w-2.5 bg-emerald-500 rounded-full animate-pulse"></span>
-          <span>Receiving Queue Assessments Live</span>
+          <span>Cross-Portal Real-time Synchronization Active</span>
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="p-5 flex flex-col justify-between h-32 bg-white">
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Waiting Queue</span>
-          <div className="text-2xl font-black text-slate-900 mt-2">{totalWaiting} Students</div>
-          <span className="text-[10px] text-slate-500 flex items-center gap-1 mt-1">
-            <span className="font-semibold text-red-600">{highRiskCount} critical risk</span> in queue
+      {/* Stats Cards Row (Clickable Navigation) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Appointments Card */}
+        <Card
+          onClick={() => navigate('/counselor/appointments')}
+          className="p-5 flex flex-col justify-between h-32 bg-white border border-slate-200 hover:border-indigo-500 hover:shadow-soft cursor-pointer transition-all group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Appointments</span>
+            <Calendar className="h-4 w-4 text-indigo-500 group-hover:scale-110 transition-transform" />
+          </div>
+          <div className="text-2xl font-black text-slate-900 mt-2">{totalAppointments} Total</div>
+          <span className="text-[10px] text-indigo-600 font-semibold flex items-center gap-0.5">
+            <span>Manage active student sessions</span>
+            <ChevronRight className="h-3 w-3" />
           </span>
         </Card>
 
-        <Card className="p-5 flex flex-col justify-between h-32 bg-white">
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Sessions Today</span>
-          <div className="text-2xl font-black text-slate-900 mt-2">{scheduledToday.length} Active</div>
-          <span className="text-[10px] text-slate-500 mt-1">Confirmed schedule sessions</span>
+        {/* Active Cases Card */}
+        <Card
+          onClick={() => navigate('/counselor/cases')}
+          className="p-5 flex flex-col justify-between h-32 bg-white border border-slate-200 hover:border-indigo-500 hover:shadow-soft cursor-pointer transition-all group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Active Cases</span>
+            <FolderHeart className="h-4 w-4 text-indigo-500 group-hover:scale-110 transition-transform" />
+          </div>
+          <div className="text-2xl font-black text-slate-900 mt-2">{activeCasesCount} Files</div>
+          <span className="text-[10px] text-indigo-600 font-semibold flex items-center gap-0.5">
+            <span>View student clinical cases & AI data</span>
+            <ChevronRight className="h-3 w-3" />
+          </span>
         </Card>
 
-        <Card className="p-5 flex flex-col justify-between h-32 bg-white">
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Avg Session Time</span>
-          <div className="text-2xl font-black text-slate-900 mt-2">42 Mins</div>
-          <span className="text-[10px] text-slate-500 mt-1">Within optimal guidelines</span>
-        </Card>
-
-        <Card className="p-5 flex flex-col justify-between h-32 bg-white">
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Students Helped</span>
-          <div className="text-2xl font-black text-slate-900 mt-2">128 Total</div>
-          <span className="text-[10px] text-slate-500 mt-1">This academic semester</span>
+        {/* Complaints Card */}
+        <Card
+          onClick={() => navigate('/counselor/complaints')}
+          className="p-5 flex flex-col justify-between h-32 bg-white border border-slate-200 hover:border-indigo-500 hover:shadow-soft cursor-pointer transition-all group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">My Complaints</span>
+            <MessageSquareWarning className="h-4 w-4 text-amber-500 group-hover:scale-110 transition-transform" />
+          </div>
+          <div className="text-2xl font-black text-slate-900 mt-2">{pendingComplaints} Pending</div>
+          <span className="text-[10px] text-indigo-600 font-semibold flex items-center gap-0.5">
+            <span>Lodge query to administration</span>
+            <ChevronRight className="h-3 w-3" />
+          </span>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Waiting Queue Drawer */}
+        {/* Left Column: Scheduled Appointments */}
         <div className="lg:col-span-2 space-y-4">
           <Card className="bg-white border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
               <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                <span>Active Waiting Queue</span>
-                {totalWaiting > 0 && <span className="h-2 w-2 bg-red-500 rounded-full animate-ping"></span>}
+                <Calendar className="h-4 w-4 text-indigo-600" />
+                <span>Scheduled Appointments ({appointments.length})</span>
               </h3>
               <button
-                onClick={() => navigate('/counselor/queue')}
-                className="text-xs text-gov-blue-600 hover:text-gov-blue-800 font-bold flex items-center"
+                onClick={() => navigate('/counselor/appointments')}
+                className="text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center"
               >
-                <span>View Full Queue</span>
+                <span>Manage All</span>
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
 
             <div className="space-y-3">
-              {queue.length === 0 ? (
+              {appointments.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-500">
-                  Waiting queue is empty. Active students are stable.
+                  No appointments scheduled.
                 </div>
               ) : (
-                queue.slice(0, 3).map(item => (
+                appointments.map(ap => (
                   <div
-                    key={item.id}
-                    className="p-4 border border-slate-200 rounded-xl bg-slate-50/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs"
+                    key={ap.id}
+                    onClick={() => navigate(`/counselor/cases?studentId=${ap.studentId}`)}
+                    className="p-4 border border-slate-200 rounded-xl bg-slate-50/50 hover:bg-indigo-50/20 cursor-pointer transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-800">{item.id}</span>
-                        <Badge variant={item.riskLevel === 'High' ? 'danger' : item.riskLevel === 'Medium' ? 'warning' : 'neutral'}>
-                          Risk: {item.riskLevel}
+                        <span className="font-bold text-slate-900">{ap.studentName || ap.studentId}</span>
+                        <Badge variant={ap.status === 'Approved' ? 'success' : 'warning'}>
+                          {ap.status}
                         </Badge>
+                        <Badge variant="primary" className="uppercase text-[9px]">{ap.mode}</Badge>
                       </div>
-                      <p className="text-slate-500 mt-1">{item.reason}</p>
+                      <p className="text-slate-500 mt-1">Slot: {ap.date} ({ap.timeSlot})</p>
                     </div>
-                    <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                      <span className="text-[10px] text-slate-400 font-semibold">{item.waitTime}m wait</span>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        className="py-1.5 px-3 text-xs font-semibold"
-                        onClick={() => navigate('/counselor/queue')}
-                      >
-                        Join Call
-                      </Button>
-                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="py-1 px-3 text-xs font-semibold text-indigo-600 border-indigo-200"
+                    >
+                      Open Case File
+                    </Button>
                   </div>
                 ))
-              )}
-            </div>
-          </Card>
-
-          {/* Today's Appointments */}
-          <Card className="bg-white border border-slate-200">
-            <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-3 mb-4">
-              Today's Schedule ({scheduledToday.length} bookings)
-            </h3>
-            
-            <div className="space-y-3">
-              {scheduledToday.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-500">
-                  No appointments confirmed for today yet.
-                </div>
-              ) : (
-                scheduledToday.map(ap => {
-                  const counselor = counselors.find(c => c.id === ap.counselorId);
-                  return (
-                    <div
-                      key={ap.id}
-                      className="p-4 border border-slate-200 rounded-xl bg-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 bg-gov-blue-50 text-gov-blue-600 rounded-lg">
-                          <Calendar className="h-4.5 w-4.5" />
-                        </div>
-                        <div>
-                          <h4 className="font-bold text-slate-800">{ap.studentName || 'Student Profile'}</h4>
-                          <span className="text-[10px] text-slate-400 font-medium">Assigned: {counselor?.name}</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-4 text-right">
-                        <div>
-                          <div className="font-bold text-slate-800">{ap.timeSlot}</div>
-                          <Badge variant="primary" className="text-[9px] uppercase mt-0.5">{ap.mode}</Badge>
-                        </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="py-1 px-2.5 text-[10px]"
-                          onClick={() => navigate('/counselor/notes')}
-                        >
-                          Add Notes
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })
               )}
             </div>
           </Card>
@@ -208,10 +176,10 @@ export const CounselorDashboard: React.FC = () => {
                   </p>
                   
                   <div className="flex justify-between items-center border-t border-slate-100 pt-2 text-[10px] text-slate-400 font-medium">
-                    <span>Stress Level: {item.stressLevel}</span>
+                    <span>Stress: {item.stressLevel}</span>
                     <button
-                      onClick={() => navigate('/counselor/cases')}
-                      className="text-gov-blue-600 hover:text-gov-blue-800 font-bold focus:outline-none"
+                      onClick={() => navigate(`/counselor/cases?studentId=${item.studentId}`)}
+                      className="text-indigo-600 hover:text-indigo-800 font-bold focus:outline-none"
                     >
                       Inspect File →
                     </button>

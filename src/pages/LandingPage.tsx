@@ -10,7 +10,7 @@ export const LandingPage: React.FC = () => {
 
   const handleSelectRole = (role: 'student' | 'counselor' | 'institution') => {
     setUserRole(role);
-    navigate(`/${role}`);
+    navigate(`/${role}/login`);
   };
 
   return (

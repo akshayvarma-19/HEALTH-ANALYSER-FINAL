@@ -6,28 +6,25 @@ import {
   WellnessAssessment,
   DailyLog,
   Badge,
-  CampusPulseMetric,
   DepartmentAggregated,
   CampusHotspot,
+  CounselorComplaint,
+  RoleNotification,
+  demoStudents,
+  demoCounselors,
+  initialComplaints,
   initialCounselors,
   initialQueue,
   initialAppointments,
   initialAssessments,
   initialDailyLogs,
   initialBadges,
-  initialCampusPulse,
   initialDepartmentsAggregated,
-  initialHotspots
+  initialHotspots,
+  initialStudentNotifications,
+  initialCounselorNotifications,
+  initialInstitutionNotifications
 } from '../data/dummyData';
-
-export interface AppNotification {
-  id: string;
-  title: string;
-  description: string;
-  time: string;
-  type: 'info' | 'warning' | 'success' | 'alert';
-  read: boolean;
-}
 
 export interface CounselorNote {
   id: string;
@@ -38,9 +35,23 @@ export interface CounselorNote {
   followUpDate?: string;
 }
 
+export interface ActiveUser {
+  role: 'student' | 'counselor' | 'institution';
+  id: string;
+  name: string;
+  email: string;
+  department?: string;
+  title?: string;
+}
+
 interface MindBridgeContextType {
   userRole: 'student' | 'counselor' | 'institution';
   setUserRole: (role: 'student' | 'counselor' | 'institution') => void;
+  activeUser: ActiveUser;
+  isAuthenticated: boolean;
+  login: (role: 'student' | 'counselor' | 'institution', user: { id: string; name: string; email: string; department?: string; title?: string }) => void;
+  logout: () => void;
+  switchUser: (role: 'student' | 'counselor' | 'institution', id?: string) => void;
   
   counselors: Counselor[];
   queue: StudentQueueItem[];
@@ -49,16 +60,20 @@ interface MindBridgeContextType {
   dailyLogs: DailyLog[];
   badges: Badge[];
   counselorNotes: CounselorNote[];
+  complaints: CounselorComplaint[];
   
-  // Aggregated Institution Metrics (updated dynamically, though anonymized)
-  campusPulse: CampusPulseMetric[];
+  // Aggregated Institution Metrics
   departmentsAggregated: DepartmentAggregated[];
   hotspots: CampusHotspot[];
   
-  // Notifications
-  notifications: AppNotification[];
-  addNotification: (title: string, description: string, type: AppNotification['type']) => void;
-  markNotificationsAsRead: () => void;
+  // Independent Portal Notifications
+  studentNotifications: RoleNotification[];
+  counselorNotifications: RoleNotification[];
+  institutionNotifications: RoleNotification[];
+  addNotification: (title: string, description: string, type?: string) => void;
+  markRead: (role: 'student' | 'counselor' | 'institution', id: string) => void;
+  markAllRead: (role: 'student' | 'counselor' | 'institution') => void;
+  clearNotifications: (role: 'student' | 'counselor' | 'institution') => void;
   
   // Student Actions
   submitAssessment: (answers: WellnessAssessment['answers']) => WellnessAssessment;
@@ -74,15 +89,101 @@ interface MindBridgeContextType {
   completeQueueCall: (queueItemId: string) => void;
   addCounselorNote: (studentId: string, text: string, tags: string[], followUpDate?: string) => void;
   updateAppointmentStatus: (appointmentId: string, status: Appointment['status']) => void;
+  submitComplaint: (category: CounselorComplaint['category'], subject: string, description: string) => void;
   
   // Institution Actions
-  updatePulseMetrics: () => void;
+  resolveComplaint: (complaintId: string, resolutionNote?: string) => void;
 }
 
 const MindBridgeContext = createContext<MindBridgeContextType | undefined>(undefined);
 
 export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [userRole, setUserRole] = useState<'student' | 'counselor' | 'institution'>('student');
+  // Read session storage for persistence on refresh
+  const storedSessionStr = sessionStorage.getItem('mindbridge_session');
+  let initialAuth = false;
+  let initialRole: 'student' | 'counselor' | 'institution' = 'student';
+  let initialUser: ActiveUser = {
+    role: 'student',
+    id: demoStudents[0].id,
+    name: demoStudents[0].name,
+    email: demoStudents[0].email,
+    department: demoStudents[0].department
+  };
+
+  if (storedSessionStr) {
+    try {
+      const parsed = JSON.parse(storedSessionStr);
+      if (parsed && parsed.isAuthenticated && parsed.activeUser) {
+        initialAuth = true;
+        initialRole = parsed.activeUser.role;
+        initialUser = parsed.activeUser;
+      }
+    } catch (e) {
+      // Ignore JSON parse error
+    }
+  }
+
+  const [userRole, setUserRole] = useState<'student' | 'counselor' | 'institution'>(initialRole);
+  const [activeUser, setActiveUser] = useState<ActiveUser>(initialUser);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(initialAuth);
+
+  const login = (
+    role: 'student' | 'counselor' | 'institution',
+    user: { id: string; name: string; email: string; department?: string; title?: string }
+  ) => {
+    const newUser: ActiveUser = {
+      role,
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      department: user.department,
+      title: user.title
+    };
+    setUserRole(role);
+    setActiveUser(newUser);
+    setIsAuthenticated(true);
+    sessionStorage.setItem('mindbridge_session', JSON.stringify({ isAuthenticated: true, activeUser: newUser }));
+  };
+
+  const logout = () => {
+    setIsAuthenticated(false);
+    sessionStorage.removeItem('mindbridge_session');
+  };
+
+  const switchUser = (role: 'student' | 'counselor' | 'institution', id?: string) => {
+    setUserRole(role);
+    let newUser: ActiveUser;
+    if (role === 'student') {
+      const match = demoStudents.find(s => s.id === id) || demoStudents[0];
+      newUser = {
+        role: 'student',
+        id: match.id,
+        name: match.id === 'STU-101' ? 'Akshay' : match.id === 'STU-102' ? 'Deshana' : match.name,
+        email: match.email,
+        department: match.department
+      };
+    } else if (role === 'counselor') {
+      const match = demoCounselors.find(c => c.id === id) || demoCounselors[0];
+      newUser = {
+        role: 'counselor',
+        id: match.id,
+        name: match.id === 'CNS-201' ? 'Ram' : match.name,
+        email: match.email,
+        title: match.title
+      };
+    } else {
+      newUser = {
+        role: 'institution',
+        id: 'INS-501',
+        name: 'SRM',
+        email: 'admin@srm.edu'
+      };
+    }
+    setActiveUser(newUser);
+    setIsAuthenticated(true);
+    sessionStorage.setItem('mindbridge_session', JSON.stringify({ isAuthenticated: true, activeUser: newUser }));
+  };
+
   const [counselors, setCounselors] = useState<Counselor[]>(initialCounselors);
   const [queue, setQueue] = useState<StudentQueueItem[]>(initialQueue);
   const [appointments, setAppointments] = useState<Appointment[]>(initialAppointments);
@@ -92,29 +193,70 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [counselorNotes, setCounselorNotes] = useState<CounselorNote[]>([
     {
       id: 'n1',
-      studentId: 'STU-4912',
+      studentId: 'STU-101',
       date: '2026-08-04',
       text: 'Student reported difficulty staying focused during tests due to excessive caffeine intake and racing thoughts. Advised reduction of stimulants after 4:00 PM and introduced the 4-7-8 breathing exercise.',
       tags: ['Academic Pressure', 'Anxiety'],
       followUpDate: '2026-08-11'
     }
   ]);
-  const [campusPulse, setCampusPulse] = useState<CampusPulseMetric[]>(initialCampusPulse);
+  const [complaints, setComplaints] = useState<CounselorComplaint[]>(initialComplaints);
   const [departmentsAggregated, setDepartmentsAggregated] = useState<DepartmentAggregated[]>(initialDepartmentsAggregated);
   const [hotspots, setHotspots] = useState<CampusHotspot[]>(initialHotspots);
   const [crisisModeActive, setCrisisModeActive] = useState<boolean>(false);
   const [consentAccepted, setConsentAccepted] = useState<boolean>(false);
-  
-  const [notifications, setNotifications] = useState<AppNotification[]>([
-    {
-      id: 'notif-1',
-      title: 'Welcome to MindBridge',
-      description: 'Your secure, anonymous mental wellbeing portal is online.',
-      time: '10 minutes ago',
-      type: 'info',
-      read: false,
+
+  // Independent Notifications per Portal
+  const [studentNotifications, setStudentNotifications] = useState<RoleNotification[]>(initialStudentNotifications);
+  const [counselorNotifications, setCounselorNotifications] = useState<RoleNotification[]>(initialCounselorNotifications);
+  const [institutionNotifications, setInstitutionNotifications] = useState<RoleNotification[]>(initialInstitutionNotifications);
+
+  const markRead = (role: 'student' | 'counselor' | 'institution', id: string) => {
+    if (role === 'student') {
+      setStudentNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+    } else if (role === 'counselor') {
+      setCounselorNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+    } else {
+      setInstitutionNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
     }
-  ]);
+  };
+
+  const markAllRead = (role: 'student' | 'counselor' | 'institution') => {
+    if (role === 'student') {
+      setStudentNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    } else if (role === 'counselor') {
+      setCounselorNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    } else {
+      setInstitutionNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    }
+  };
+
+  const addNotification = (title: string, description: string, type?: string) => {
+    const newItem: RoleNotification = {
+      id: `notif-${Date.now()}`,
+      title,
+      description,
+      time: 'Just now',
+      read: false
+    };
+    if (userRole === 'student') {
+      setStudentNotifications(prev => [newItem, ...prev]);
+    } else if (userRole === 'counselor') {
+      setCounselorNotifications(prev => [newItem, ...prev]);
+    } else {
+      setInstitutionNotifications(prev => [newItem, ...prev]);
+    }
+  };
+
+  const clearNotifications = (role: 'student' | 'counselor' | 'institution') => {
+    if (role === 'student') {
+      setStudentNotifications([]);
+    } else if (role === 'counselor') {
+      setCounselorNotifications([]);
+    } else {
+      setInstitutionNotifications([]);
+    }
+  };
 
   // Check consent from localStorage on load
   useEffect(() => {
@@ -129,68 +271,29 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     localStorage.setItem('mindbridge_consent', String(val));
   };
 
-  const addNotification = (title: string, description: string, type: AppNotification['type']) => {
-    const newNotif: AppNotification = {
-      id: `notif-${Date.now()}`,
-      title,
-      description,
-      time: 'Just now',
-      type,
-      read: false,
-    };
-    setNotifications(prev => [newNotif, ...prev]);
-  };
-
-  const markNotificationsAsRead = () => {
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-  };
-
   // Student: Submit Assessment
   const submitAssessment = (answers: WellnessAssessment['answers']) => {
-    // 1. Calculate wellness score out of 100
-    // Higher stress, higher anxiety list, poor sleep, safety risk => lower score
     let score = 100;
-    
-    // Mood (1 to 5) -> Contribution: up to 15 points
     score -= (5 - answers.mood) * 3;
-    
-    // Stress (1 to 10) -> Contribution: up to 20 points
     score -= (answers.stress - 1) * 2;
-    
-    // Academic Pressure (1 to 10) -> Contribution: up to 15 points
     score -= (answers.academic - 1) * 1.5;
-    
-    // Loneliness (1 to 5) -> Contribution: up to 10 points
     score -= (answers.loneliness - 1) * 2.5;
-    
-    // Sleep (under 7 hours starts reducing, under 4 hours is poor) -> up to 15 points
     if (answers.sleep < 7) {
       score -= Math.max(0, (7 - answers.sleep) * 3.5);
     }
-    
-    // Anxiety checklist length -> up to 15 points
     score -= Math.min(15, answers.anxiety.length * 3);
-    
-    // Exercise -> positive contributor: 0-30 mins reduces score, 30+ is optimal
     if (answers.exercise < 30) {
       score -= (30 - answers.exercise) * 0.2;
     }
-    
-    // Appetite changes
     if (answers.appetite === 'Yes') {
       score -= 5;
     }
-    
-    // Safety issue -> major drop
     let isCrisis = answers.safety === 'Yes';
     if (isCrisis) {
       score -= 30;
     }
-    
-    // Clamp score
     score = Math.max(10, Math.min(100, Math.round(score)));
 
-    // Categorize stress
     let stressLevel: WellnessAssessment['stressLevel'] = 'Low';
     if (answers.stress >= 9 || isCrisis) {
       stressLevel = 'Severe';
@@ -200,7 +303,6 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       stressLevel = 'Moderate';
     }
 
-    // Categorize sleep
     let sleepQuality: WellnessAssessment['sleepQuality'] = 'Good';
     if (answers.sleep < 5) {
       sleepQuality = 'Poor';
@@ -210,40 +312,34 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       sleepQuality = 'Excellent';
     }
 
-    // AI summary template matching answers
     let aiSummary = `Assessment indicates a wellness score of ${score}/100. `;
     const suggestions: string[] = [];
-    let recommendedCounselorId = 'c2'; // Vivek Sharma default for academics
+    let recommendedCounselorId = 'CNS-201';
 
     if (isCrisis) {
       aiSummary += 'CRITICAL: Student has expressed safety concerns or extreme distress. Immediate support is required.';
       suggestions.push('Contact emergency crisis line 1800-599-0019', 'Speak to an on-duty medical professional', 'Practice grounding breathing techniques (5-5-5)');
-      recommendedCounselorId = 'c4'; // Rajesh Patel (Crisis Specialty)
+      recommendedCounselorId = 'CNS-202';
     } else if (stressLevel === 'High' || stressLevel === 'Severe') {
       aiSummary += 'Student is undergoing severe stress, primarily centered on academic and exam performance. Rest patterns are disrupted.';
       suggestions.push('Book a 1-on-1 counseling consultation', '5-Minute Box Breathing', 'Reduce screen-time after 9 PM');
-      recommendedCounselorId = 'c1'; // Ananya Sen
+      recommendedCounselorId = 'CNS-201';
     } else {
       aiSummary += 'Overall mental health shows stable markers with mild localized stress. Social support networks and regular habits are healthy.';
       suggestions.push('Participate in Campus Wellness Peer Groups', '15-Minute Outdoor Walk', 'Log habits daily');
-      recommendedCounselorId = 'c2';
-    }
-
-    if (answers.loneliness >= 4) {
-      recommendedCounselorId = 'c3'; // Meera Nair for Loneliness/Relationships
-      suggestions.push('Engage in student clubs or joint reading sessions');
+      recommendedCounselorId = 'CNS-201';
     }
 
     const whyThisScore = `Score calculated at ${score} due to ${stressLevel.toLowerCase()} stress metrics, ${sleepQuality.toLowerCase()} sleeping duration (${answers.sleep} hrs), and ${isCrisis ? 'CRITICAL safety symptoms.' : 'stable safety indicators.'}`;
 
     const newAssessment: WellnessAssessment = {
       id: `ass-${Date.now()}`,
-      studentId: 'STU-CURRENT',
+      studentId: activeUser.id || 'STU-101',
       date: new Date().toISOString().split('T')[0],
       wellnessScore: score,
       stressLevel,
       sleepQuality,
-      aiSummary,
+      aiSummary: `${activeUser.name} (${activeUser.id}): ` + aiSummary,
       suggestedActivities: suggestions,
       recommendedCounselorId,
       whyThisScore,
@@ -252,10 +348,8 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       answers
     };
 
-    // Save assessment
     setAssessments(prev => [newAssessment, ...prev]);
 
-    // Handle Escalation & Queue Insertion (instant update to counselor queue!)
     if (isCrisis || stressLevel === 'Severe' || stressLevel === 'High' || score < 50) {
       const riskLevel = isCrisis ? 'High' : (stressLevel === 'Severe' || score < 40 ? 'High' : 'Medium');
       const queueReason = isCrisis 
@@ -263,7 +357,7 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         : `Assessment flagged: Score ${score}, Stress Level: ${stressLevel}`;
       
       const newQueueItem: StudentQueueItem = {
-        id: 'STU-CURRENT',
+        id: activeUser.id || 'STU-101',
         riskLevel,
         waitTime: 0,
         reason: queueReason,
@@ -271,34 +365,23 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         timestamp: new Date().toISOString()
       };
 
-      // Add to counselor queue (prioritize: High -> Medium -> Low)
       setQueue(prev => {
-        const updated = [newQueueItem, ...prev];
+        const filtered = prev.filter(q => q.id !== newQueueItem.id);
+        const updated = [newQueueItem, ...filtered];
         return updated.sort((a, b) => {
           const riskWeight = { High: 3, Medium: 2, Low: 1 };
           return riskWeight[b.riskLevel] - riskWeight[a.riskLevel];
         });
       });
 
-      // Counselor notifications
-      addNotification(
-        isCrisis ? 'CRITICAL RISK DETECTED' : 'Assessment Alert',
-        isCrisis ? 'High priority student entered waiting queue.' : 'New student assessment flagged for counselor queue.',
-        isCrisis ? 'alert' : 'warning'
-      );
-
       if (isCrisis) {
         setCrisisModeActive(true);
       }
     }
 
-    // Award badge for completing assessment
     setBadges(prev => 
       prev.map(b => b.id === 'b4' && !b.unlockedAt ? { ...b, unlockedAt: new Date().toISOString() } : b)
     );
-
-    // Dynamically update Campus Pulse data safely in an aggregated manner
-    updatePulseMetrics();
 
     return newAssessment;
   };
@@ -307,12 +390,13 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const bookAppointment = (appointment: Omit<Appointment, 'id' | 'status'>) => {
     const newAppointment: Appointment = {
       ...appointment,
+      studentId: appointment.studentId || activeUser.id || 'STU-101',
+      studentName: appointment.studentName || `${activeUser.name} (${activeUser.id || 'STU-101'})`,
       id: `ap-${Date.now()}`,
       status: 'Pending'
     };
 
     setAppointments(prev => [newAppointment, ...prev]);
-    addNotification('Appointment Requested', `Session request submitted for ${appointment.date} at ${appointment.timeSlot}.`, 'success');
   };
 
   // Student: Log habits & check-in daily
@@ -324,31 +408,23 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
 
     setDailyLogs(prev => {
-      // Remove today's log if it already exists, replace it
       const filtered = prev.filter(l => l.date !== todayStr);
       const updated = [newLog, ...filtered];
       return updated.sort((a, b) => b.date.localeCompare(a.date));
     });
 
-    // Check badges unlocking logic
-    // Hydration Hero: waterIntake >= 2500
     if (log.waterIntake >= 2500) {
       setBadges(prev => prev.map(b => b.id === 'b2' && !b.unlockedAt ? { ...b, unlockedAt: new Date().toISOString() } : b));
     }
-
-    // Streak logic calculation (simple demo streak increment)
-    addNotification('Check-in Logged', 'Daily habits logged. Keep up the streak!', 'success');
   };
 
   // Counselor Queue actions
   const joinQueueCall = (queueItemId: string) => {
     setQueue(prev => prev.filter(q => q.id !== queueItemId));
-    addNotification('Session Started', `Now in active consultation with student ID: ${queueItemId}.`, 'info');
   };
 
   const completeQueueCall = (queueItemId: string) => {
     setQueue(prev => prev.filter(q => q.id !== queueItemId));
-    addNotification('Session Completed', `Consultation with student ID: ${queueItemId} marked complete.`, 'success');
   };
 
   const addCounselorNote = (studentId: string, text: string, tags: string[], followUpDate?: string) => {
@@ -361,7 +437,6 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       followUpDate
     };
     setCounselorNotes(prev => [newNote, ...prev]);
-    addNotification('Note Added', `A case file note was successfully recorded for ${studentId}.`, 'success');
   };
 
   const updateAppointmentStatus = (appointmentId: string, status: Appointment['status']) => {
@@ -371,28 +446,34 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       }
       return ap;
     }));
-    addNotification('Appointment Updated', `Appointment ${appointmentId} status changed to ${status}.`, 'info');
   };
 
-  // Institution aggregation updates (mock recalculation)
-  const updatePulseMetrics = () => {
-    // Recalculate average campus scores slightly based on active assessments to simulate real data updates
-    setCampusPulse(prev => prev.map(m => {
-      if (m.category === 'Stress Level') {
-        return { ...m, score: Math.round(62 + (Math.random() * 4 - 2)) };
-      }
-      if (m.category === 'Academic Pressure') {
-        return { ...m, score: Math.round(70 + (Math.random() * 2 - 1)) };
-      }
-      return m;
-    }));
+  // Counselor: Submit Complaint
+  const submitComplaint = (category: CounselorComplaint['category'], subject: string, description: string) => {
+    const newComplaint: CounselorComplaint = {
+      id: `cmp-${Date.now()}`,
+      counselorId: activeUser.id,
+      counselorName: activeUser.name,
+      date: new Date().toISOString().split('T')[0],
+      category,
+      subject,
+      description,
+      status: 'Pending'
+    };
+    setComplaints(prev => [newComplaint, ...prev]);
+  };
 
-    // Update Computer Science stats to show simulation
-    setDepartmentsAggregated(prev => prev.map(d => {
-      if (d.department === 'Computer Science & Engineering') {
-        return { ...d, count: d.count + 1 };
+  // Institution: Resolve Complaint
+  const resolveComplaint = (complaintId: string, resolutionNote?: string) => {
+    setComplaints(prev => prev.map(c => {
+      if (c.id === complaintId) {
+        return {
+          ...c,
+          status: 'Resolved',
+          resolutionNote: resolutionNote || 'Resolved by institution administration.'
+        };
       }
-      return d;
+      return c;
     }));
   };
 
@@ -400,6 +481,11 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     <MindBridgeContext.Provider value={{
       userRole,
       setUserRole,
+      activeUser,
+      isAuthenticated,
+      login,
+      logout,
+      switchUser,
       counselors,
       queue,
       appointments,
@@ -407,12 +493,16 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       dailyLogs,
       badges,
       counselorNotes,
-      campusPulse,
+      complaints,
       departmentsAggregated,
       hotspots,
-      notifications,
+      studentNotifications,
+      counselorNotifications,
+      institutionNotifications,
       addNotification,
-      markNotificationsAsRead,
+      markRead,
+      markAllRead,
+      clearNotifications,
       submitAssessment,
       bookAppointment,
       addDailyLog,
@@ -424,7 +514,8 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       completeQueueCall,
       addCounselorNote,
       updateAppointmentStatus,
-      updatePulseMetrics
+      submitComplaint,
+      resolveComplaint
     }}>
       {children}
     </MindBridgeContext.Provider>
@@ -438,3 +529,4 @@ export const useMindBridge = () => {
   }
   return context;
 };
+

@@ -1,47 +1,75 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useMindBridge } from '../../context/MindBridgeContext';
 import { Card } from '../../components/ui/Card';
+import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import {
   FolderHeart,
   Calendar,
   Activity,
-  Heart,
-  TrendingUp,
   Info,
   Clock,
-  ChevronRight,
   ShieldCheck,
-  FileSpreadsheet
+  Video,
+  Sparkles,
+  CheckCircle2,
+  X,
+  AlertTriangle
 } from 'lucide-react';
-export const CounselorCases: React.FC = () => {
-  const { assessments, counselorNotes, dailyLogs } = useMindBridge();
-  const [selectedCaseId, setSelectedCaseId] = useState<string>(
-    assessments[0]?.studentId || 'STU-4912'
-  );
-  const [activeTab, setActiveTab] = useState<'trends' | 'timeline' | 'ai' | 'notes'>('trends');
 
-  // Distinct list of cases (Student IDs)
-  const distinctCases = Array.from(new Set(assessments.map(a => a.studentId)));
+export const CounselorCases: React.FC = () => {
+  const location = useLocation();
+  const { assessments, appointments } = useMindBridge();
+
+  // Read studentId from query params if passed (e.g. ?studentId=STU-101)
+  const queryParams = new URLSearchParams(location.search);
+  const paramStudentId = queryParams.get('studentId');
+
+  const distinctCases = Array.from(new Set([
+    ...assessments.map(a => a.studentId),
+    ...appointments.map(a => a.studentId)
+  ]));
+
+  const [selectedCaseId, setSelectedCaseId] = useState<string>(
+    paramStudentId || distinctCases[0] || 'STU-101'
+  );
+  const [activeTab, setActiveTab] = useState<'ai' | 'trends' | 'timeline'>('ai');
+  const [isSessionActive, setIsSessionActive] = useState(false);
+
+  useEffect(() => {
+    if (paramStudentId && distinctCases.includes(paramStudentId)) {
+      setSelectedCaseId(paramStudentId);
+    }
+  }, [paramStudentId]);
 
   const activeCaseAssessments = assessments.filter(a => a.studentId === selectedCaseId);
   const latestAssessment = activeCaseAssessments[0];
-  const activeCaseNotes = counselorNotes.filter(n => n.studentId === selectedCaseId);
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <FolderHeart className="h-6 w-6 text-gov-blue-600" />
-            <span>Anonymized Student Case Files</span>
+            <FolderHeart className="h-6 w-6 text-indigo-600" />
+            <span>Student Active Case Files</span>
           </h2>
-          <p className="text-xs text-slate-500 font-medium">Study long-term student wellness timelines, logs, and clinical history.</p>
+          <p className="text-xs text-slate-500 font-medium">Real-time clinical history, AI consultation data, and tele-health workspace.</p>
         </div>
-        <div className="flex items-center gap-1 text-[10px] text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm">
-          <ShieldCheck className="h-4.5 w-4.5 text-gov-teal-600" />
-          <span>Locked clinical credentials active</span>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-2 px-4 py-2 shadow-sm"
+            onClick={() => setIsSessionActive(true)}
+          >
+            <Video className="h-4 w-4" />
+            <span>Join Tele-Session</span>
+          </Button>
+          <div className="hidden md:flex items-center gap-1 text-[10px] text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            <span>HIPAA Encrypted</span>
+          </div>
         </div>
       </div>
 
@@ -61,19 +89,19 @@ export const CounselorCases: React.FC = () => {
                     onClick={() => setSelectedCaseId(id)}
                     className={`p-3 rounded-xl border text-left cursor-pointer transition-all flex flex-col gap-1.5 ${
                       isSelected
-                        ? 'border-gov-blue-500 bg-gov-blue-50/15'
-                        : 'border-slate-200 bg-white hover:bg-slate-50/40'
+                        ? 'border-indigo-500 bg-indigo-50/20 shadow-sm'
+                        : 'border-slate-200 bg-white hover:bg-slate-50/50'
                     }`}
                   >
                     <div className="flex justify-between items-center text-xs font-bold">
-                      <span className="text-slate-900">{id === 'STU-CURRENT' ? 'STU-CURRENT (Active)' : id}</span>
+                      <span className="text-slate-900">{id}</span>
                       {latest && (
                         <Badge variant={latest.isCrisis ? 'danger' : latest.wellnessScore >= 70 ? 'success' : 'warning'}>
                           Score {latest.wellnessScore}
                         </Badge>
                       )}
                     </div>
-                    <span className="text-[9px] text-slate-400 font-semibold block">Last Checked: {latest?.date || 'Today'}</span>
+                    <span className="text-[9px] text-slate-400 font-semibold block">Assessment Date: {latest?.date || 'Today'}</span>
                   </div>
                 );
               })}
@@ -88,33 +116,40 @@ export const CounselorCases: React.FC = () => {
             <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-800">
-                  Case Record: {selectedCaseId === 'STU-CURRENT' ? 'STU-CURRENT (Active)' : selectedCaseId}
+                  Case Record: {selectedCaseId}
                 </h3>
-                <p className="text-[10px] text-slate-500 font-semibold">Anonymized parameters | Enrolled Department: Computer Science</p>
+                <p className="text-[10px] text-slate-500 font-semibold">Real-time synchronized student assessment file</p>
               </div>
               {latestAssessment && (
                 <div className="flex items-center gap-2">
                   <Badge variant={latestAssessment.isCrisis ? 'danger' : 'neutral'}>
                     Risk Status: {latestAssessment.isCrisis ? 'CRITICAL - HIGH' : latestAssessment.stressLevel}
                   </Badge>
+                  <Button
+                    size="sm"
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5"
+                    onClick={() => setIsSessionActive(true)}
+                  >
+                    <Video className="h-3.5 w-3.5" />
+                    <span>Join Session</span>
+                  </Button>
                 </div>
               )}
             </div>
 
-            {/* Tab selection */}
+            {/* Tab selection (No Clinical Notes tab) */}
             <div className="flex border-b border-slate-100 bg-slate-50/30">
               {[
-                { id: 'trends', label: 'Wellness Trends', icon: Activity },
-                { id: 'timeline', label: 'Case Timeline', icon: Clock },
-                { id: 'ai', label: 'AI Diagnostic', icon: Info },
-                { id: 'notes', label: 'Clinical Notes', icon: FileSpreadsheet }
+                { id: 'ai', label: 'AI Diagnostic Data', icon: Info },
+                { id: 'trends', label: 'Stress & Risk Metrics', icon: Activity },
+                { id: 'timeline', label: 'Case Timeline', icon: Clock }
               ].map(tab => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`px-4 py-3 font-bold text-xs border-b-2 flex items-center gap-1.5 focus:outline-none transition-all ${
                     activeTab === tab.id
-                      ? 'border-gov-blue-600 text-gov-blue-600 bg-white'
+                      ? 'border-indigo-600 text-indigo-600 bg-white'
                       : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50/30'
                   }`}
                 >
@@ -127,64 +162,87 @@ export const CounselorCases: React.FC = () => {
             {/* Tab Contents */}
             <div className="p-6 flex-1 text-xs text-slate-600 leading-relaxed">
               
-              {/* Wellness Trends */}
+              {/* AI Diagnostic Data (Submitted from Student Portal) */}
+              {activeTab === 'ai' && (
+                <div className="space-y-5 animate-in fade-in duration-200">
+                  {latestAssessment ? (
+                    <>
+                      <div className="flex items-center justify-between p-3.5 bg-indigo-50/40 border border-indigo-100 rounded-xl">
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="h-5 w-5 text-indigo-600" />
+                          <span className="font-bold text-slate-800 text-xs">AI Consultation Summary</span>
+                        </div>
+                        <span className="text-[10px] font-semibold text-slate-500">Submitted on: {latestAssessment.date}</span>
+                      </div>
+
+                      {/* AI Summary Box */}
+                      <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                        <span className="font-bold text-slate-800 block text-xs">Diagnostic Assessment Summary:</span>
+                        <p className="text-slate-700 leading-relaxed text-xs">{latestAssessment.aiSummary}</p>
+                      </div>
+
+                      {/* Risk Score & Key Metrics Grid */}
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                          <span className="text-[9px] text-slate-400 font-bold uppercase">Wellness Score</span>
+                          <div className="text-xl font-extrabold text-indigo-600">{latestAssessment.wellnessScore} / 100</div>
+                        </div>
+                        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                          <span className="text-[9px] text-slate-400 font-bold uppercase">Stress Category</span>
+                          <div className="text-xl font-extrabold text-amber-600">{latestAssessment.stressLevel}</div>
+                        </div>
+                        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                          <span className="text-[9px] text-slate-400 font-bold uppercase">Safety Risk Flag</span>
+                          <div className={`text-xl font-extrabold ${latestAssessment.answers?.safety === 'Yes' ? 'text-red-600' : 'text-emerald-600'}`}>
+                            {latestAssessment.answers?.safety === 'Yes' ? 'CRITICAL YES' : 'Clear / No'}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* AI Recommendations */}
+                      <div className="space-y-2">
+                        <span className="font-bold text-slate-800 text-xs block">AI Clinical Recommendations:</span>
+                        <div className="space-y-1.5">
+                          {latestAssessment.suggestedActivities.map((act, idx) => (
+                            <div key={idx} className="flex items-center gap-2 p-2.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-700">
+                              <CheckCircle2 className="h-4 w-4 text-teal-600 flex-shrink-0" />
+                              <span>{act}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="py-12 text-center text-slate-400">
+                      No AI consultations submitted yet for student {selectedCaseId}.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Stress & Risk Metrics (No Water or Mood Ratings) */}
               {activeTab === 'trends' && (
                 <div className="space-y-5 animate-in fade-in duration-200">
                   <div>
-                    <h4 className="font-bold text-slate-800">Mood & Sleep Metrics Tracking</h4>
-                    <p className="text-[10px] text-slate-400">Values aggregated over recent habit check-ins.</p>
+                    <h4 className="font-bold text-slate-800">Student Stress & Risk Level Overview</h4>
+                    <p className="text-[10px] text-slate-400">Clinical risk metrics compiled from latest AI consultations.</p>
                   </div>
                   
-                  {/* Summary Metric Cards */}
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                      <span className="text-[9px] text-slate-400 font-bold uppercase block">Average Mood</span>
-                      <span className="text-base font-extrabold text-gov-blue-600">
-                        {dailyLogs.length > 0
-                          ? (dailyLogs.reduce((acc, curr) => acc + curr.mood, 0) / dailyLogs.length).toFixed(1)
-                          : 'N/A'} / 5
-                      </span>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                      <span className="text-xs font-bold text-slate-800 block">Overall Wellness Index</span>
+                      <div className="text-2xl font-black text-indigo-600">
+                        {latestAssessment ? `${latestAssessment.wellnessScore} / 100` : 'N/A'}
+                      </div>
+                      <p className="text-[10px] text-slate-500">{latestAssessment?.whyThisScore || 'Based on latest AI evaluation.'}</p>
                     </div>
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                      <span className="text-[9px] text-slate-400 font-bold uppercase block">Average Sleep</span>
-                      <span className="text-base font-extrabold text-gov-teal-600">
-                        {dailyLogs.length > 0
-                          ? (dailyLogs.reduce((acc, curr) => acc + curr.sleepHours, 0) / dailyLogs.length).toFixed(1)
-                          : 'N/A'} hrs
-                      </span>
-                    </div>
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                      <span className="text-[9px] text-slate-400 font-bold uppercase block">Stress Index</span>
-                      <span className="text-base font-extrabold text-amber-600">
-                        {latestAssessment?.stressLevel || 'Moderate'}
-                      </span>
-                    </div>
-                  </div>
 
-                  {/* Detailed Log Table */}
-                  <div className="space-y-2">
-                    <span className="text-xs font-bold text-slate-700 block">Daily Log History</span>
-                    <div className="border border-slate-200 rounded-xl overflow-hidden">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-50 border-b border-slate-200 text-[10px] text-slate-500 font-bold uppercase">
-                          <tr>
-                            <th className="p-2.5">Date</th>
-                            <th className="p-2.5">Mood Rating</th>
-                            <th className="p-2.5">Sleep Hours</th>
-                            <th className="p-2.5">Water Intake</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 font-medium text-slate-600">
-                          {dailyLogs.slice(0, 5).map((log, idx) => (
-                            <tr key={idx} className="hover:bg-slate-50/50">
-                              <td className="p-2.5">{log.date}</td>
-                              <td className="p-2.5 font-bold text-gov-blue-600">{log.mood} / 5</td>
-                              <td className="p-2.5 font-bold text-gov-teal-600">{log.sleepHours} hrs</td>
-                              <td className="p-2.5">{log.waterIntake} ml</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                      <span className="text-xs font-bold text-slate-800 block">Current Stress Status</span>
+                      <div className="text-2xl font-black text-amber-600">
+                        {latestAssessment ? latestAssessment.stressLevel : 'Moderate'}
+                      </div>
+                      <p className="text-[10px] text-slate-500">Confidence Rating: {latestAssessment?.confidence || 90}%</p>
                     </div>
                   </div>
                 </div>
@@ -193,13 +251,12 @@ export const CounselorCases: React.FC = () => {
               {/* Case Timeline */}
               {activeTab === 'timeline' && (
                 <div className="space-y-4 animate-in fade-in duration-200">
-                  <h4 className="font-bold text-slate-800">Chronological Event logs</h4>
+                  <h4 className="font-bold text-slate-800">Chronological Case Events</h4>
                   
                   <div className="relative border-l border-slate-200 pl-4 ml-2 space-y-5 pt-2">
-                    {/* Diagnostic evaluation event */}
                     {latestAssessment && (
                       <div className="relative">
-                        <span className="absolute -left-[21px] top-0 h-3 w-3 rounded-full bg-gov-blue-600 border border-white" />
+                        <span className="absolute -left-[21px] top-0 h-3 w-3 rounded-full bg-indigo-600 border border-white" />
                         <div className="flex items-center gap-2 font-bold text-slate-700">
                           <Calendar className="h-3.5 w-3.5" />
                           <span>{latestAssessment.date}</span>
@@ -210,84 +267,7 @@ export const CounselorCases: React.FC = () => {
                         </p>
                       </div>
                     )}
-
-                    {/* Note entries */}
-                    {activeCaseNotes.map(n => (
-                      <div key={n.id} className="relative">
-                        <span className="absolute -left-[21px] top-0 h-3 w-3 rounded-full bg-gov-teal-600 border border-white" />
-                        <div className="flex items-center gap-2 font-bold text-slate-700">
-                          <Calendar className="h-3.5 w-3.5" />
-                          <span>{n.date}</span>
-                          <Badge variant="secondary" className="text-[9px]">Counseling Session Log</Badge>
-                        </div>
-                        <p className="text-slate-500 mt-1 line-clamp-2">
-                          {n.text}
-                        </p>
-                      </div>
-                    ))}
                   </div>
-                </div>
-              )}
-
-              {/* AI Diagnostics Summary */}
-              {activeTab === 'ai' && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  {latestAssessment ? (
-                    <>
-                      <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
-                        <span className="font-bold text-slate-800">Summary Analysis:</span>
-                        <p className="text-slate-600 leading-relaxed">{latestAssessment.aiSummary}</p>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <span className="text-[9px] text-slate-400 uppercase font-bold">Recommended Counselor</span>
-                          <span className="font-semibold text-slate-800 block mt-0.5">Ananya Sen (Crisis Specialist)</span>
-                        </div>
-                        <div>
-                          <span className="text-[9px] text-slate-400 uppercase font-bold">Self-Harm Risk Flags</span>
-                          <span className={`font-extrabold block mt-0.5 ${latestAssessment.answers.safety === 'Yes' ? 'text-red-600' : 'text-slate-800'}`}>
-                            {latestAssessment.answers.safety}
-                          </span>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-slate-500">No assessments logged for this case file.</p>
-                  )}
-                </div>
-              )}
-
-              {/* Counselor Notes History */}
-              {activeTab === 'notes' && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  <h4 className="font-bold text-slate-800">Session Logs Directory</h4>
-                  
-                  {activeCaseNotes.length === 0 ? (
-                    <p className="text-slate-500">No clinical session notes entered yet. Open 'Session Notes' tab to add a record.</p>
-                  ) : (
-                    <div className="space-y-4">
-                      {activeCaseNotes.map(n => (
-                        <div key={n.id} className="p-4 border border-slate-200 rounded-xl bg-white space-y-2">
-                          <div className="flex justify-between items-center text-xs font-bold text-slate-800">
-                            <span>Logged on {n.date}</span>
-                            <div className="flex gap-1">
-                              {n.tags.map((tag, idx) => (
-                                <Badge key={idx} variant="primary" className="text-[8px]">
-                                  {tag}
-                                </Badge>
-                              ))}
-                            </div>
-                          </div>
-                          <p className="text-slate-600 leading-normal font-medium">{n.text}</p>
-                          {n.followUpDate && (
-                            <span className="block text-[9px] text-amber-600 font-bold bg-amber-50 w-fit px-2 py-0.5 rounded border border-amber-200">
-                              Follow-up reminder set: {n.followUpDate}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -295,6 +275,46 @@ export const CounselorCases: React.FC = () => {
           </Card>
         </div>
       </div>
+
+      {/* Live Tele-Session Video Modal */}
+      {isSessionActive && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4 text-white relative shadow-2xl">
+            <button
+              onClick={() => setIsSessionActive(false)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center gap-2 text-indigo-400 font-bold text-sm">
+              <Video className="h-5 w-5 animate-pulse text-indigo-400" />
+              <span>Live Virtual Counseling Room — {selectedCaseId}</span>
+            </div>
+
+            <div className="h-64 bg-slate-950 border border-slate-800 rounded-xl flex flex-col items-center justify-center gap-3 relative overflow-hidden">
+              <div className="absolute top-3 left-3 bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1">
+                <span className="h-2 w-2 bg-red-500 rounded-full animate-ping" />
+                <span>LIVE SESSION CONNECTED</span>
+              </div>
+              <div className="h-20 w-20 bg-indigo-600/30 text-indigo-400 rounded-full flex items-center justify-center text-3xl font-extrabold border border-indigo-500/40">
+                {selectedCaseId}
+              </div>
+              <p className="text-xs text-slate-400">Encrypted HD Video & Audio Stream Active</p>
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <span className="text-xs text-slate-400">Session duration: 00:04:12</span>
+              <Button
+                className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-4 py-2"
+                onClick={() => setIsSessionActive(false)}
+              >
+                End Tele-Consultation
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
