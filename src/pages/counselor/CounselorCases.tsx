@@ -14,8 +14,6 @@ import {
   ShieldCheck,
   FileSpreadsheet
 } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
-
 export const CounselorCases: React.FC = () => {
   const { assessments, counselorNotes, dailyLogs } = useMindBridge();
   const [selectedCaseId, setSelectedCaseId] = useState<string>(
@@ -29,16 +27,6 @@ export const CounselorCases: React.FC = () => {
   const activeCaseAssessments = assessments.filter(a => a.studentId === selectedCaseId);
   const latestAssessment = activeCaseAssessments[0];
   const activeCaseNotes = counselorNotes.filter(n => n.studentId === selectedCaseId);
-
-  // Mock mood timeline data for chart
-  const moodHistoryData = [...dailyLogs]
-    .reverse()
-    .map(log => ({
-      date: new Date(log.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      Mood: log.mood,
-      Sleep: log.sleepHours,
-      Stress: 10 - log.mood * 1.5 // mock stress correlation
-    }));
 
   return (
     <div className="space-y-6">
@@ -139,28 +127,65 @@ export const CounselorCases: React.FC = () => {
             {/* Tab Contents */}
             <div className="p-6 flex-1 text-xs text-slate-600 leading-relaxed">
               
-              {/* Wellness Trends (Recharts) */}
+              {/* Wellness Trends */}
               {activeTab === 'trends' && (
                 <div className="space-y-5 animate-in fade-in duration-200">
                   <div>
                     <h4 className="font-bold text-slate-800">Mood & Sleep Metrics Tracking</h4>
-                    <p className="text-[10px] text-slate-400">Values aggregated over the last week of habit check-ins.</p>
+                    <p className="text-[10px] text-slate-400">Values aggregated over recent habit check-ins.</p>
                   </div>
                   
-                  <div className="h-60 w-full text-[10px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={moodHistoryData} margin={{ top: 10, right: 10, left: -30, bottom: 0 }}>
-                        <XAxis dataKey="date" stroke="#94a3b8" tickLine={false} />
-                        <YAxis stroke="#94a3b8" tickLine={false} domain={[0, 10]} />
-                        <Tooltip />
-                        <Line type="monotone" dataKey="Mood" stroke="#1d75c7" strokeWidth={2.5} activeDot={{ r: 6 }} />
-                        <Line type="monotone" dataKey="Sleep" stroke="#0d9488" strokeWidth={2.5} />
-                      </LineChart>
-                    </ResponsiveContainer>
+                  {/* Summary Metric Cards */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                      <span className="text-[9px] text-slate-400 font-bold uppercase block">Average Mood</span>
+                      <span className="text-base font-extrabold text-gov-blue-600">
+                        {dailyLogs.length > 0
+                          ? (dailyLogs.reduce((acc, curr) => acc + curr.mood, 0) / dailyLogs.length).toFixed(1)
+                          : 'N/A'} / 5
+                      </span>
+                    </div>
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                      <span className="text-[9px] text-slate-400 font-bold uppercase block">Average Sleep</span>
+                      <span className="text-base font-extrabold text-gov-teal-600">
+                        {dailyLogs.length > 0
+                          ? (dailyLogs.reduce((acc, curr) => acc + curr.sleepHours, 0) / dailyLogs.length).toFixed(1)
+                          : 'N/A'} hrs
+                      </span>
+                    </div>
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                      <span className="text-[9px] text-slate-400 font-bold uppercase block">Stress Index</span>
+                      <span className="text-base font-extrabold text-amber-600">
+                        {latestAssessment?.stressLevel || 'Moderate'}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-center gap-4 text-[10px] font-bold">
-                    <span className="text-gov-blue-600">● Student Mood Rating (1-5 scale)</span>
-                    <span className="text-gov-teal-600">● Sleep Log (Hours)</span>
+
+                  {/* Detailed Log Table */}
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold text-slate-700 block">Daily Log History</span>
+                    <div className="border border-slate-200 rounded-xl overflow-hidden">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-[10px] text-slate-500 font-bold uppercase">
+                          <tr>
+                            <th className="p-2.5">Date</th>
+                            <th className="p-2.5">Mood Rating</th>
+                            <th className="p-2.5">Sleep Hours</th>
+                            <th className="p-2.5">Water Intake</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-medium text-slate-600">
+                          {dailyLogs.slice(0, 5).map((log, idx) => (
+                            <tr key={idx} className="hover:bg-slate-50/50">
+                              <td className="p-2.5">{log.date}</td>
+                              <td className="p-2.5 font-bold text-gov-blue-600">{log.mood} / 5</td>
+                              <td className="p-2.5 font-bold text-gov-teal-600">{log.sleepHours} hrs</td>
+                              <td className="p-2.5">{log.waterIntake} ml</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
               )}

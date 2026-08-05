@@ -17,7 +17,6 @@ import {
   Zap,
   CheckCircle2
 } from 'lucide-react';
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
 export const StudentDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -40,16 +39,6 @@ export const StudentDashboard: React.FC = () => {
 
   // Get upcoming appointment
   const upcomingAppointment = appointments.find(ap => ap.status === 'Approved' || ap.status === 'Pending');
-
-  // Chart data: transform daily logs
-  const chartData = [...dailyLogs]
-    .reverse()
-    .map(log => ({
-      date: new Date(log.date).toLocaleDateString('en-US', { weekday: 'short' }),
-      Mood: log.mood,
-      Sleep: log.sleepHours,
-      Water: log.waterIntake / 500 // scale down water for chart readability
-    }));
 
   const handleMoodSubmit = (moodValue: number) => {
     setActiveMood(moodValue);
@@ -219,43 +208,62 @@ export const StudentDashboard: React.FC = () => {
         </Card>
       </div>
 
-      {/* Chart & Upcoming Appointment Row */}
+      {/* Weekly Wellbeing Analytics & Upcoming Appointment Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Weekly Trend Chart */}
+        {/* Weekly Wellbeing Analytics (Metrics Summary) */}
         <div className="lg:col-span-2 border border-slate-200 rounded-xl bg-white p-6 shadow-soft flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-800">Weekly Wellbeing Analytics</h3>
-              <p className="text-xs text-slate-500">Aggregate daily mood ratings, water tracker, and sleep index.</p>
-            </div>
-            <div className="flex items-center gap-3 text-xs font-semibold">
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-gov-blue-600"></span>
-                <span className="text-slate-600">Mood (1-5)</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-gov-teal-600"></span>
-                <span className="text-slate-600">Sleep (hrs)</span>
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-800">Weekly Wellbeing Analytics</h3>
+                <p className="text-xs text-slate-500">Aggregate daily mood ratings, water tracker, and sleep index.</p>
               </div>
             </div>
-          </div>
 
-          <div className="h-60 w-full text-xs">
-            {chartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
-                  <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} tickLine={false} />
-                  <YAxis stroke="#94a3b8" fontSize={10} tickLine={false} domain={[0, 10]} />
-                  <Tooltip />
-                  <Area type="monotone" dataKey="Mood" stroke="#1d75c7" strokeWidth={2} fill="#e1edf8" fillOpacity={0.4} />
-                  <Area type="monotone" dataKey="Sleep" stroke="#0d9488" strokeWidth={2} fill="#ccfbf1" fillOpacity={0.2} />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center text-slate-400">
-                Log habits for a few days to generate your trends.
+            {/* Metrics Breakdown Grid */}
+            <div className="grid grid-cols-3 gap-3 mb-4">
+              <div className="bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-center">
+                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1">Avg Mood</span>
+                <span className="text-lg font-extrabold text-gov-blue-600">
+                  {dailyLogs.length > 0
+                    ? (dailyLogs.reduce((acc, curr) => acc + curr.mood, 0) / dailyLogs.length).toFixed(1)
+                    : 'N/A'}/5
+                </span>
               </div>
-            )}
+              <div className="bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-center">
+                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1">Avg Sleep</span>
+                <span className="text-lg font-extrabold text-gov-teal-600">
+                  {dailyLogs.length > 0
+                    ? (dailyLogs.reduce((acc, curr) => acc + curr.sleepHours, 0) / dailyLogs.length).toFixed(1)
+                    : 'N/A'} hrs
+                </span>
+              </div>
+              <div className="bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-center">
+                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1">Avg Hydration</span>
+                <span className="text-lg font-extrabold text-amber-600">
+                  {dailyLogs.length > 0
+                    ? (dailyLogs.reduce((acc, curr) => acc + curr.waterIntake, 0) / dailyLogs.length).toFixed(0)
+                    : 'N/A'} ml
+                </span>
+              </div>
+            </div>
+
+            {/* Recent Check-ins List */}
+            <div className="space-y-2">
+              <h4 className="text-xs font-bold text-slate-700">Recent Habit Check-ins</h4>
+              <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                {dailyLogs.slice(0, 4).map((log, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs">
+                    <span className="font-semibold text-slate-600">{log.date}</span>
+                    <div className="flex items-center gap-3 text-[11px]">
+                      <span className="text-gov-blue-600 font-bold">Mood: {log.mood}/5</span>
+                      <span className="text-gov-teal-600 font-bold">Sleep: {log.sleepHours}h</span>
+                      <span className="text-slate-500">Water: {log.waterIntake}ml</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
