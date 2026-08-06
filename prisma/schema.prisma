@@ -1,0 +1,306 @@
+// Prisma schema for MindBridge
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  COUNSELOR
+  INSTITUTION
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum StressLevel {
+  LOW
+  MODERATE
+  HIGH
+  SEVERE
+}
+
+enum AppointmentStatus {
+  PENDING
+  APPROVED
+  COMPLETED
+  CANCELLED
+}
+
+enum ComplaintStatus {
+  PENDING
+  RESOLVED
+}
+
+model User {
+  id           String        @id @default(uuid())
+  username     String        @unique
+  password     String
+  role         Role
+  name         String
+  email        String        @unique
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  
+  student      Student?
+  counselor    Counselor?
+  institution  Institution?
+  refreshTokens RefreshToken[]
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+model Department {
+  id             String      @id @default(uuid())
+  name           String      @unique
+  code           String      @unique
+  totalStudents  Int         @default(0)
+  avgStressScore Float       @default(0)
+  highRiskCount  Int         @default(0)
+  hotspotCount   Int         @default(0)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  students       Student[]
+  counselors     Counselor[]
+  hotspots       CampusHotspot[]
+
+  @@map("departments")
+}
+
+model Student {
+  id             String        @id @default(uuid())
+  userId         String        @unique
+  studentIdCode  String        @unique // e.g. STU-101
+  departmentId   String?
+  year           Int           @default(1)
+  crisisMode     Boolean       @default(false)
+  consentAccepted Boolean      @default(false)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department     Department?   @relation(fields: [departmentId], references: [id])
+  assessments    Assessment[]
+  appointments   Appointment[]
+  dailyLogs      DailyWellnessLog[]
+  chatHistories  ChatHistory[]
+  notifications  Notification[]
+
+  @@map("students")
+}
+
+model Counselor {
+  id            String        @id @default(uuid())
+  userId        String        @unique
+  counselorCode String        @unique // e.g. CNS-201
+  title         String        @default("Licensed Clinical Counselor")
+  departmentId  String?
+  image         String?
+  specialties   String        @default("General Counseling, Stress Management")
+  availability  String        @default("09:00 - 10:00, 11:00 - 12:00, 14:00 - 15:00")
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department    Department?   @relation(fields: [departmentId], references: [id])
+  appointments  Appointment[]
+  complaints    Complaint[]
+  notifications Notification[]
+
+  @@map("counselors")
+}
+
+model Institution {
+  id              String        @id @default(uuid())
+  userId          String        @unique
+  institutionCode String        @unique // e.g. INS-501
+  name            String
+  location        String        @default("Main Campus")
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notifications   Notification[]
+
+  @@map("institutions")
+}
+
+model Assessment {
+  id                    String             @id @default(uuid())
+  studentId             String
+  wellnessScore         Int
+  gad7Score             Int
+  anxietySeverity       String             // Minimal, Mild, Moderate, Severe
+  riskPriority          RiskLevel
+  stressLevel           StressLevel
+  sleepQuality          String             // Poor, Average, Good, Excellent
+  aiSummary             String             @db.Text
+  suggestedActivities   String             @db.Text // JSON string or comma-separated
+  recommendedCounselorId String?
+  whyThisScore          String             @db.Text
+  confidence            Int                @default(95)
+  isCrisis              Boolean            @default(false)
+  createdAt             DateTime           @default(now())
+
+  student               Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers               AssessmentAnswer[]
+  appointments          Appointment[]
+
+  @@map("assessments")
+}
+
+model AssessmentAnswer {
+  id           String     @id @default(uuid())
+  assessmentId String
+  questionId   String
+  questionText String
+  scoreValue   Int
+  answerLabel  String
+
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  @@map("assessment_answers")
+}
+
+model Appointment {
+  id             String            @id @default(uuid())
+  appointmentCode String           @unique // e.g. ap-123
+  studentId      String
+  counselorId    String
+  assessmentId   String?
+  date           String
+  timeSlot       String
+  mode           String            @default("Video") // Video, In-Person
+  status         AppointmentStatus @default(PENDING)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  student        Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  counselor      Counselor         @relation(fields: [counselorId], references: [id], onDelete: Cascade)
+  assessment     Assessment?       @relation(fields: [assessmentId], references: [id])
+
+  @@map("appointments")
+}
+
+model Complaint {
+  id             String          @id @default(uuid())
+  complaintCode  String          @unique // e.g. cmp-123
+  counselorId    String
+  category       String
+  subject        String
+  description    String          @db.Text
+  status         ComplaintStatus @default(PENDING)
+  resolutionNote String?         @db.Text
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  counselor      Counselor       @relation(fields: [counselorId], references: [id], onDelete: Cascade)
+
+  @@map("complaints")
+}
+
+model Notification {
+  id            String       @id @default(uuid())
+  role          Role
+  studentId     String?
+  counselorId   String?
+  institutionId String?
+  title         String
+  description   String       @db.Text
+  type          String       @default("info") // info, warning, alert, success
+  isRead        Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+
+  student       Student?     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  counselor     Counselor?   @relation(fields: [counselorId], references: [id], onDelete: Cascade)
+  institution   Institution? @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model Report {
+  id          String   @id @default(uuid())
+  title       String
+  period      String
+  metrics     String   @db.Text // JSON metrics
+  downloadUrl String?
+  createdAt   DateTime @default(now())
+
+  @@map("reports")
+}
+
+model ChatHistory {
+  id        String   @id @default(uuid())
+  studentId String
+  sender    String   // user or bot
+  message   String   @db.Text
+  createdAt DateTime @default(now())
+
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("chat_histories")
+}
+
+model DailyWellnessLog {
+  id               String   @id @default(uuid())
+  studentId        String
+  date             String
+  mood             Int      @default(3)
+  waterIntake      Int      @default(0) // ml
+  sleepHours       Float    @default(7)
+  exerciseMins     Int      @default(0)
+  habitsCompleted  String   @default("") // comma-separated
+  createdAt        DateTime @default(now())
+
+  student          Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("daily_wellness_logs")
+}
+
+model CampusHotspot {
+  id            String      @id @default(uuid())
+  departmentId  String
+  locationName  String
+  riskLevel     RiskLevel   @default(MEDIUM)
+  reportedCount Int         @default(1)
+  description   String      @db.Text
+  createdAt     DateTime    @default(now())
+
+  department    Department  @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@map("campus_hotspots")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String
+  details   String   @db.Text
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique @db.VarChar(500)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}

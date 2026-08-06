@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useMindBridge } from '../../context/MindBridgeContext';
+import { apiClient } from '../../api/client';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
@@ -42,7 +43,25 @@ export const AIChat: React.FC = () => {
     "How do I deal with exam pressure?"
   ];
 
-  const handleSend = (text: string) => {
+  // Load stored MySQL chat history on mount
+  useEffect(() => {
+    async function loadHistory() {
+      try {
+        const res = await apiClient.getChatHistory();
+        if (res && res.history && res.history.length > 0) {
+          setMessages(res.history.map((h: any) => ({
+            id: h.id,
+            sender: h.sender,
+            text: h.text,
+            timestamp: new Date(h.timestamp)
+          })));
+        }
+      } catch (e) {}
+    }
+    loadHistory();
+  }, []);
+
+  const handleSend = async (text: string) => {
     if (!text.trim()) return;
 
     // Add user message
@@ -57,31 +76,28 @@ export const AIChat: React.FC = () => {
     setInputText('');
     setIsTyping(true);
 
-    // Simulate AI response after 1.2s
-    setTimeout(() => {
-      let replyText = "I hear you, and it's completely understandable to feel this way. Let's work on this together. ";
-      
-      const query = text.toLowerCase();
-      if (query.includes('breath') || query.includes('exercise')) {
-        replyText = "Let's try a simple 4-4-4 breathing technique: \n1. Inhale slowly through your nose for 4 seconds.\n2. Hold your breath gently for 4 seconds.\n3. Exhale fully through your mouth for 4 seconds.\nRepeat this 3 times. Try to focus entirely on the feeling of your chest rising and falling.";
-      } else if (query.includes('stress') || query.includes('placement') || query.includes('exam')) {
-        replyText = "Exam and placement anxiety is very common. Here are a few quick steps:\n1. Break your syllabus down into smaller chunks.\n2. Study for 45 minutes, then take a strict 10-minute walk.\n3. Avoid comparison with classmates. Your path is unique.\nWould you like to schedule a session with a counselor to talk about this?";
-      } else if (query.includes('sleep') || query.includes('night')) {
-        replyText = "Sleep disruption is heavily tied to stress. Let's look at sleep hygiene:\n1. Avoid caffeine after 3 PM.\n2. Turn off screens at least 45 minutes before lying down.\n3. Keep your sleeping space cool and dark.\nTry logging this in your Daily Wellness tab to track habits!";
-      } else {
-        replyText += "Remember that taking breaks, talking to friends, and keeping up basic habits like drinking water make a huge difference. You can also book a 1-on-1 counselor slot via the portal.";
-      }
-
+    try {
+      // Send to backend Gemini Chat API
+      const res = await apiClient.sendChatMessage(text);
       const botMsg: Message = {
         id: `b-${Date.now()}`,
         sender: 'bot',
-        text: replyText,
+        text: res.reply || 'I am here to support you. How can I assist you further?',
         timestamp: new Date()
       };
-
       setMessages(prev => [...prev, botMsg]);
+    } catch (err: any) {
+      // Fallback message if API unavailable
+      const botMsg: Message = {
+        id: `b-${Date.now()}`,
+        sender: 'bot',
+        text: "I hear you, and it's completely understandable to feel this way. Remember to take breaks and log your daily habits. You can also book a 1-on-1 counselor slot via the portal.",
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, botMsg]);
+    } finally {
       setIsTyping(false);
-    }, 1200);
+    }
   };
 
   // Scroll to bottom on message updates

@@ -34,103 +34,74 @@ export const AIConsultation: React.FC = () => {
   const { submitAssessment, counselors, bookAppointment } = useMindBridge();
   const [currentStep, setCurrentStep] = useState(0);
   const [answers, setAnswers] = useState<any>({
-    mood: 3,
-    sleep: 7,
-    stress: 5,
-    anxiety: [],
-    safety: '',
-    academic: 5,
-    loneliness: 3,
-    appetite: 'No',
-    exercise: 30
+    q1: 0,
+    q2: 0,
+    q3: 0,
+    q4: 0,
+    q5: 0,
+    q6: 0,
+    q7: 0
   });
 
   const [results, setResults] = useState<any>(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
 
+  const gad7Options = [
+    { val: 0, label: 'Not at all (0)' },
+    { val: 1, label: 'Several days (1)' },
+    { val: 2, label: 'More than half the days (2)' },
+    { val: 3, label: 'Nearly every day (3)' }
+  ];
+
   const questions: Question[] = [
     {
-      id: 'mood',
-      category: 'Mood Check',
-      question: 'Select your general mood level over the past 24 hours:',
+      id: 'q1',
+      category: 'GAD-7 Assessment (1/7)',
+      question: 'Feeling nervous, anxious or on edge over the last 2 weeks:',
       type: 'select',
-      options: [
-        { val: 1, label: '😢 Very Low' },
-        { val: 2, label: '🙁 Low' },
-        { val: 3, label: '😐 Okay / Neutral' },
-        { val: 4, label: '🙂 Good' },
-        { val: 5, label: '😀 Excellent' }
-      ]
+      options: gad7Options
     },
     {
-      id: 'sleep',
-      category: 'Sleep Durations',
-      question: 'Approximately how many hours of sleep did you get last night?',
-      type: 'slider',
-      min: 0,
-      max: 12,
-      step: 0.5
-    },
-    {
-      id: 'stress',
-      category: 'Stress Check-in',
-      question: 'Rate your general stress level over the past 7 days:',
+      id: 'q2',
+      category: 'GAD-7 Assessment (2/7)',
+      question: 'Not being able to stop or control worrying:',
       type: 'select',
-      options: Array.from({ length: 10 }, (_, i) => ({ val: i + 1, label: String(i + 1) }))
+      options: gad7Options
     },
     {
-      id: 'anxiety',
-      category: 'Anxiety Symptoms',
-      question: 'Select any anxiety symptoms you experienced in the last 48 hours (select all that apply):',
-      type: 'multi-select',
-      options: [
-        { val: 'Muscle tension', label: 'Muscle tension or tightness' },
-        { val: 'Restlessness', label: 'Restlessness or inability to sit still' },
-        { val: 'Racing thoughts', label: 'Racing or uncontrollable thoughts' },
-        { val: 'Irritability', label: 'Increased irritability or annoyance' },
-        { val: 'Trouble concentrating', label: 'Trouble focusing on academic tasks' },
-        { val: 'Panic attacks', label: 'Sudden feelings of panic or intense fear' }
-      ]
-    },
-    {
-      id: 'safety',
-      category: 'Personal Safety',
-      question: 'Are you experiencing thoughts of self-harm, hopelessness, or have safety concerns?',
-      type: 'yes-no'
-    },
-    {
-      id: 'academic',
-      category: 'Academic Pressure',
-      question: 'Rate the pressure you feel related to coursework, placements, or examinations:',
+      id: 'q3',
+      category: 'GAD-7 Assessment (3/7)',
+      question: 'Worrying too much about different things:',
       type: 'select',
-      options: Array.from({ length: 10 }, (_, i) => ({ val: i + 1, label: String(i + 1) }))
+      options: gad7Options
     },
     {
-      id: 'loneliness',
-      category: 'Social Connection',
-      question: 'Rate how connected or isolated you feel within the campus community currently:',
+      id: 'q4',
+      category: 'GAD-7 Assessment (4/7)',
+      question: 'Trouble relaxing:',
       type: 'select',
-      options: [
-        { val: 1, label: '🤝 Very Connected' },
-        { val: 2, label: '🙂 Connected' },
-        { val: 3, label: '😐 Neutral' },
-        { val: 4, label: '🙁 Mildly Isolated' },
-        { val: 5, label: '😢 Highly Isolated / Lonely' }
-      ]
+      options: gad7Options
     },
     {
-      id: 'appetite',
-      category: 'Physical Well-being',
-      question: 'Have you noticed any sudden, extreme changes in your appetite or eating habits?',
-      type: 'yes-no'
+      id: 'q5',
+      category: 'GAD-7 Assessment (5/7)',
+      question: 'Being so restless that it is hard to sit still:',
+      type: 'select',
+      options: gad7Options
     },
     {
-      id: 'exercise',
-      category: 'Physical Activity',
-      question: 'Approximately how many minutes of physical exercise did you get today?',
-      type: 'number',
-      min: 0,
-      max: 180
+      id: 'q6',
+      category: 'GAD-7 Assessment (6/7)',
+      question: 'Becoming easily annoyed or irritable:',
+      type: 'select',
+      options: gad7Options
+    },
+    {
+      id: 'q7',
+      category: 'GAD-7 Assessment (7/7)',
+      question: 'Feeling afraid as if something awful might happen:',
+      type: 'select',
+      options: gad7Options
     }
   ];
 
@@ -150,16 +121,12 @@ export const AIConsultation: React.FC = () => {
     });
   };
 
-  const handleNext = () => {
-    if (activeQuestion.id === 'safety' && answers.safety === '') {
-      alert('Please select Yes or No to proceed. This is a required check.');
-      return;
-    }
+  const handleNext = async () => {
     if (currentStep < questions.length - 1) {
       setCurrentStep(prev => prev + 1);
     } else {
-      // Calculate and save assessment
-      const res = submitAssessment(answers);
+      // Calculate and save assessment via Context / API
+      const res = await submitAssessment(answers);
       setResults(res);
     }
   };

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { validatePortalLogin, PortalRole } from '../../data/authCredentials';
 import { useMindBridge } from '../../context/MindBridgeContext';
+import { apiClient } from '../../api/client';
 import { Shield, Eye, EyeOff, ArrowLeft, Lock, User, Loader2, KeyRound } from 'lucide-react';
 
 interface PortalLoginFormProps {
@@ -29,7 +30,7 @@ export const PortalLoginForm: React.FC<PortalLoginFormProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -40,17 +41,30 @@ export const PortalLoginForm: React.FC<PortalLoginFormProps> = ({
 
     setIsLoading(true);
 
-    setTimeout(() => {
-      const result = validatePortalLogin(role, username, password);
+    try {
+      // 1. Try Live Express Backend API
+      const authData = await apiClient.login(role, username, password);
       setIsLoading(false);
 
-      if (result.success && result.user) {
-        login(role, result.user);
+      if (authData && authData.user) {
+        login(role, authData.user);
         navigate(redirectPath);
-      } else {
-        setErrorMsg('Invalid username or password.');
+        return;
       }
-    }, 600);
+    } catch (err: any) {
+      console.warn('Backend API login failed or offline, checking local credentials:', err?.message);
+    }
+
+    // 2. Fallback local validation if backend service is connecting
+    const result = validatePortalLogin(role, username, password);
+    setIsLoading(false);
+
+    if (result.success && result.user) {
+      login(role, result.user);
+      navigate(redirectPath);
+    } else {
+      setErrorMsg('Invalid username or password.');
+    }
   };
 
   return (

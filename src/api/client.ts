@@ -1,0 +1,206 @@
+const API_BASE_URL = '/api';
+
+export interface AuthSession {
+  accessToken: string;
+  refreshToken: string;
+  user: {
+    id: string;
+    role: 'student' | 'counselor' | 'institution';
+    name: string;
+    email: string;
+    username: string;
+  };
+}
+
+class ApiClient {
+  private accessToken: string | null = null;
+  private refreshToken: string | null = null;
+
+  constructor() {
+    const sessionStr = sessionStorage.getItem('mindbridge_auth');
+    if (sessionStr) {
+      try {
+        const parsed = JSON.parse(sessionStr);
+        this.accessToken = parsed.accessToken || null;
+        this.refreshToken = parsed.refreshToken || null;
+      } catch (e) {}
+    }
+  }
+
+  public setTokens(accessToken: string, refreshToken: string) {
+    this.accessToken = accessToken;
+    this.refreshToken = refreshToken;
+  }
+
+  public clearTokens() {
+    this.accessToken = null;
+    this.refreshToken = null;
+    sessionStorage.removeItem('mindbridge_auth');
+  }
+
+  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string>),
+    };
+
+    if (this.accessToken) {
+      headers['Authorization'] = `Bearer ${this.accessToken}`;
+    }
+
+    let response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
+
+    if (response.status === 401 && this.refreshToken) {
+      const refreshed = await this.refreshTokens();
+      if (refreshed) {
+        headers['Authorization'] = `Bearer ${this.accessToken}`;
+        response = await fetch(`${API_BASE_URL}${endpoint}`, {
+          ...options,
+          headers,
+        });
+      }
+    }
+
+    const data = await response.json();
+    if (!response.ok || data.success === false) {
+      throw new Error(data.message || 'API Request Failed');
+    }
+    return data as T;
+  }
+
+  private async refreshTokens(): Promise<boolean> {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: this.refreshToken }),
+      });
+      const data = await res.json();
+      if (res.ok && data.accessToken) {
+        this.setTokens(data.accessToken, data.refreshToken || this.refreshToken);
+        const sessionStr = sessionStorage.getItem('mindbridge_auth');
+        if (sessionStr) {
+          const parsed = JSON.parse(sessionStr);
+          parsed.accessToken = data.accessToken;
+          parsed.refreshToken = data.refreshToken || this.refreshToken;
+          sessionStorage.setItem('mindbridge_auth', JSON.stringify(parsed));
+        }
+        return true;
+      }
+    } catch (e) {
+      this.clearTokens();
+    }
+    return false;
+  }
+
+  // Auth Methods
+  public async login(role: string, usernameInput: string, passwordInput: string): Promise<AuthSession> {
+    const data = await this.request<AuthSession>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ role, username: usernameInput, password: passwordInput }),
+    });
+    this.setTokens(data.accessToken, data.refreshToken);
+    sessionStorage.setItem('mindbridge_auth', JSON.stringify(data));
+    return data;
+  }
+
+  public async logout(): Promise<void> {
+    try {
+      await this.request('/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({ refreshToken: this.refreshToken }),
+      });
+    } catch (e) {}
+    this.clearTokens();
+  }
+
+  // Student API
+  public async submitAssessment(answers: Record<string, number>): Promise<any> {
+    return this.request('/student/assessment', {
+      method: 'POST',
+      body: JSON.stringify(answers),
+    });
+  }
+
+  public async bookAppointment(appointment: { counselorId?: string; date: string; timeSlot: string; mode?: string }): Promise<any> {
+    return this.request('/student/appointments', {
+      method: 'POST',
+      body: JSON.stringify(appointment),
+    });
+  }
+
+  public async addDailyLog(log: { mood: number; waterIntake: number; sleepHours: number; exerciseMins: number; habitsCompleted: string[] }): Promise<any> {
+    return this.request('/student/daily-log', {
+      method: 'POST',
+      body: JSON.stringify(log),
+    });
+  }
+
+  public async getDailyLogs(): Promise<any> {
+    return this.request('/student/daily-logs');
+  }
+
+  // Counselor API
+  public async getCounselorAppointments(): Promise<any> {
+    return this.request('/counselor/appointments');
+  }
+
+  public async updateAppointmentStatus(appointmentId: string, status: string): Promise<any> {
+    return this.request(`/counselor/appointments/${appointmentId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  public async getCounselorCases(): Promise<any> {
+    return this.request('/counselor/cases');
+  }
+
+  public async submitCounselorComplaint(category: string, subject: string, description: string): Promise<any> {
+    return this.request('/counselor/complaints', {
+      method: 'POST',
+      body: JSON.stringify({ category, subject, description }),
+    });
+  }
+
+  public async getCounselorComplaints(): Promise<any> {
+    return this.request('/counselor/complaints');
+  }
+
+  // Institution API
+  public async getInstitutionAnalytics(): Promise<any> {
+    return this.request('/institution/analytics');
+  }
+
+  public async getInstitutionCounselors(): Promise<any> {
+    return this.request('/institution/counselors');
+  }
+
+  public async getInstitutionComplaints(): Promise<any> {
+    return this.request('/institution/complaints');
+  }
+
+  public async resolveComplaint(complaintId: string, resolutionNote?: string): Promise<any> {
+    return this.request(`/institution/complaints/${complaintId}/resolve`, {
+      method: 'PATCH',
+      body: JSON.stringify({ resolutionNote }),
+    });
+  }
+
+  // Gemini Chat API
+  public async sendChatMessage(message: string): Promise<any> {
+    return this.request('/chat', {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    });
+  }
+
+  public async getChatHistory(): Promise<any> {
+    return this.request('/chat/history');
+  }
+}
+
+export const apiClient = new ApiClient();

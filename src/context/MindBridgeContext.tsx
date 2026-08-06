@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { apiClient } from '../api/client';
 import {
   Counselor,
   StudentQueueItem,
@@ -25,6 +26,26 @@ import {
   initialCounselorNotifications,
   initialInstitutionNotifications
 } from '../data/dummyData';
+
+function calculateLocalGAD7(answers: any, studentName: string, studentId: string) {
+  const scores = [
+    Number(answers.q1) || 0,
+    Number(answers.q2) || 0,
+    Number(answers.q3) || 0,
+    Number(answers.q4) || 0,
+    Number(answers.q5) || 0,
+    Number(answers.q6) || 0,
+    Number(answers.q7) || 0,
+  ];
+  const gad7Score = scores.reduce((a, b) => a + b, 0);
+  const wellnessScore = Math.max(10, Math.min(100, Math.round(100 - (gad7Score / 21) * 75)));
+  const isCrisis = gad7Score >= 15;
+  const stressLevel = gad7Score >= 15 ? 'Severe' : gad7Score >= 10 ? 'High' : gad7Score >= 5 ? 'Moderate' : 'Low';
+  const aiSummary = `${studentName} (${studentId}): GAD-7 assessment completed with a score of ${gad7Score}/21.`;
+  const suggestedActivities = isCrisis ? ['Tele-MANAS (14416)', '4-7-8 Breathing'] : ['5-Min Box Breathing', '15-Min Walk'];
+  const whyThisScore = `GAD-7 score ${gad7Score}/21 (${stressLevel} stress metrics).`;
+  return { gad7Score, wellnessScore, stressLevel, aiSummary, suggestedActivities, whyThisScore, isCrisis };
+}
 
 export interface CounselorNote {
   id: string;
@@ -76,7 +97,7 @@ interface MindBridgeContextType {
   clearNotifications: (role: 'student' | 'counselor' | 'institution') => void;
   
   // Student Actions
-  submitAssessment: (answers: WellnessAssessment['answers']) => WellnessAssessment;
+  submitAssessment: (answers: any) => Promise<WellnessAssessment> | WellnessAssessment;
   bookAppointment: (appointment: Omit<Appointment, 'id' | 'status'>) => void;
   addDailyLog: (log: Omit<DailyLog, 'date'>) => void;
   crisisModeActive: boolean;
@@ -272,122 +293,77 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   // Student: Submit Assessment
-  const submitAssessment = (answers: WellnessAssessment['answers']) => {
-    let score = 100;
-    score -= (5 - answers.mood) * 3;
-    score -= (answers.stress - 1) * 2;
-    score -= (answers.academic - 1) * 1.5;
-    score -= (answers.loneliness - 1) * 2.5;
-    if (answers.sleep < 7) {
-      score -= Math.max(0, (7 - answers.sleep) * 3.5);
-    }
-    score -= Math.min(15, answers.anxiety.length * 3);
-    if (answers.exercise < 30) {
-      score -= (30 - answers.exercise) * 0.2;
-    }
-    if (answers.appetite === 'Yes') {
-      score -= 5;
-    }
-    let isCrisis = answers.safety === 'Yes';
-    if (isCrisis) {
-      score -= 30;
-    }
-    score = Math.max(10, Math.min(100, Math.round(score)));
-
-    let stressLevel: WellnessAssessment['stressLevel'] = 'Low';
-    if (answers.stress >= 9 || isCrisis) {
-      stressLevel = 'Severe';
-    } else if (answers.stress >= 7) {
-      stressLevel = 'High';
-    } else if (answers.stress >= 4) {
-      stressLevel = 'Moderate';
+  const submitAssessment = async (answers: any) => {
+    try {
+      const res = await apiClient.submitAssessment(answers);
+      if (res && res.assessment) {
+        const newAssessment: WellnessAssessment = {
+          id: res.assessment.id,
+          studentId: activeUser.id || 'STU-101',
+          date: new Date().toISOString().split('T')[0],
+          wellnessScore: res.assessment.wellnessScore,
+          stressLevel: (res.assessment.stressLevel === 'SEVERE' ? 'Severe' : res.assessment.stressLevel === 'HIGH' ? 'High' : res.assessment.stressLevel === 'MODERATE' ? 'Moderate' : 'Low') as any,
+          sleepQuality: res.assessment.sleepQuality || 'Good',
+          aiSummary: res.assessment.aiSummary,
+          suggestedActivities: res.assessment.suggestedActivities || [],
+          recommendedCounselorId: res.assessment.recommendedCounselorId || 'CNS-201',
+          whyThisScore: res.assessment.whyThisScore,
+          confidence: res.assessment.confidence || 95,
+          isCrisis: res.assessment.isCrisis,
+          answers
+        };
+        setAssessments(prev => [newAssessment, ...prev]);
+        if (newAssessment.isCrisis) setCrisisModeActive(true);
+        return newAssessment;
+      }
+    } catch (err: any) {
+      console.warn('Backend API submit failed, completing locally:', err?.message);
     }
 
-    let sleepQuality: WellnessAssessment['sleepQuality'] = 'Good';
-    if (answers.sleep < 5) {
-      sleepQuality = 'Poor';
-    } else if (answers.sleep < 7) {
-      sleepQuality = 'Average';
-    } else if (answers.sleep >= 9) {
-      sleepQuality = 'Excellent';
-    }
-
-    let aiSummary = `Assessment indicates a wellness score of ${score}/100. `;
-    const suggestions: string[] = [];
-    let recommendedCounselorId = 'CNS-201';
-
-    if (isCrisis) {
-      aiSummary += 'CRITICAL: Student has expressed safety concerns or extreme distress. Immediate support is required.';
-      suggestions.push('Contact emergency crisis line 1800-599-0019', 'Speak to an on-duty medical professional', 'Practice grounding breathing techniques (5-5-5)');
-      recommendedCounselorId = 'CNS-202';
-    } else if (stressLevel === 'High' || stressLevel === 'Severe') {
-      aiSummary += 'Student is undergoing severe stress, primarily centered on academic and exam performance. Rest patterns are disrupted.';
-      suggestions.push('Book a 1-on-1 counseling consultation', '5-Minute Box Breathing', 'Reduce screen-time after 9 PM');
-      recommendedCounselorId = 'CNS-201';
-    } else {
-      aiSummary += 'Overall mental health shows stable markers with mild localized stress. Social support networks and regular habits are healthy.';
-      suggestions.push('Participate in Campus Wellness Peer Groups', '15-Minute Outdoor Walk', 'Log habits daily');
-      recommendedCounselorId = 'CNS-201';
-    }
-
-    const whyThisScore = `Score calculated at ${score} due to ${stressLevel.toLowerCase()} stress metrics, ${sleepQuality.toLowerCase()} sleeping duration (${answers.sleep} hrs), and ${isCrisis ? 'CRITICAL safety symptoms.' : 'stable safety indicators.'}`;
-
+    // Fallback local calculation
+    const gad7Calc = calculateLocalGAD7(answers, activeUser.name, activeUser.id);
     const newAssessment: WellnessAssessment = {
       id: `ass-${Date.now()}`,
       studentId: activeUser.id || 'STU-101',
       date: new Date().toISOString().split('T')[0],
-      wellnessScore: score,
-      stressLevel,
-      sleepQuality,
-      aiSummary: `${activeUser.name} (${activeUser.id}): ` + aiSummary,
-      suggestedActivities: suggestions,
-      recommendedCounselorId,
-      whyThisScore,
-      confidence: Math.round(90 + Math.random() * 8),
-      isCrisis,
+      wellnessScore: gad7Calc.wellnessScore,
+      stressLevel: (gad7Calc.stressLevel === 'Severe' ? 'Severe' : gad7Calc.stressLevel === 'High' ? 'High' : gad7Calc.stressLevel === 'Moderate' ? 'Moderate' : 'Low') as any,
+      sleepQuality: 'Good',
+      aiSummary: gad7Calc.aiSummary,
+      suggestedActivities: gad7Calc.suggestedActivities,
+      recommendedCounselorId: 'CNS-201',
+      whyThisScore: gad7Calc.whyThisScore,
+      confidence: 95,
+      isCrisis: gad7Calc.isCrisis,
       answers
     };
-
     setAssessments(prev => [newAssessment, ...prev]);
-
-    if (isCrisis || stressLevel === 'Severe' || stressLevel === 'High' || score < 50) {
-      const riskLevel = isCrisis ? 'High' : (stressLevel === 'Severe' || score < 40 ? 'High' : 'Medium');
-      const queueReason = isCrisis 
-        ? 'CRITICAL Safety Flags Raised on Assessment.' 
-        : `Assessment flagged: Score ${score}, Stress Level: ${stressLevel}`;
-      
-      const newQueueItem: StudentQueueItem = {
-        id: activeUser.id || 'STU-101',
-        riskLevel,
-        waitTime: 0,
-        reason: queueReason,
-        assessmentId: newAssessment.id,
-        timestamp: new Date().toISOString()
-      };
-
-      setQueue(prev => {
-        const filtered = prev.filter(q => q.id !== newQueueItem.id);
-        const updated = [newQueueItem, ...filtered];
-        return updated.sort((a, b) => {
-          const riskWeight = { High: 3, Medium: 2, Low: 1 };
-          return riskWeight[b.riskLevel] - riskWeight[a.riskLevel];
-        });
-      });
-
-      if (isCrisis) {
-        setCrisisModeActive(true);
-      }
-    }
-
-    setBadges(prev => 
-      prev.map(b => b.id === 'b4' && !b.unlockedAt ? { ...b, unlockedAt: new Date().toISOString() } : b)
-    );
-
+    if (newAssessment.isCrisis) setCrisisModeActive(true);
     return newAssessment;
   };
 
   // Student: Book Appointment
-  const bookAppointment = (appointment: Omit<Appointment, 'id' | 'status'>) => {
+  const bookAppointment = async (appointment: Omit<Appointment, 'id' | 'status'>) => {
+    try {
+      const res = await apiClient.bookAppointment({
+        counselorId: appointment.counselorId,
+        date: appointment.date,
+        timeSlot: appointment.timeSlot,
+        mode: appointment.mode
+      });
+      if (res && res.appointment) {
+        const newAppointment: Appointment = {
+          ...appointment,
+          id: res.appointment.id || `ap-${Date.now()}`,
+          status: 'Pending'
+        };
+        setAppointments(prev => [newAppointment, ...prev]);
+        return;
+      }
+    } catch (err: any) {
+      console.warn('Backend book appointment failed, saving locally:', err?.message);
+    }
+
     const newAppointment: Appointment = {
       ...appointment,
       studentId: appointment.studentId || activeUser.id || 'STU-101',
@@ -395,13 +371,22 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       id: `ap-${Date.now()}`,
       status: 'Pending'
     };
-
     setAppointments(prev => [newAppointment, ...prev]);
   };
 
   // Student: Log habits & check-in daily
-  const addDailyLog = (log: Omit<DailyLog, 'date'>) => {
+  const addDailyLog = async (log: Omit<DailyLog, 'date'>) => {
     const todayStr = new Date().toISOString().split('T')[0];
+    try {
+      await apiClient.addDailyLog({
+        mood: log.mood,
+        waterIntake: log.waterIntake,
+        sleepHours: log.sleepHours,
+        exerciseMins: log.exerciseMins,
+        habitsCompleted: log.habitsCompleted
+      });
+    } catch (e) {}
+
     const newLog: DailyLog = {
       ...log,
       date: todayStr
