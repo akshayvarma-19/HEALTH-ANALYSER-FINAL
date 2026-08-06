@@ -524,8 +524,17 @@ export const AIConsultation: React.FC = () => {
             </Card>
           </div>
 
-          {/* Reset button */}
-          <div className="flex justify-end pt-2">
+          {/* Action buttons */}
+          <div className="flex justify-end gap-3 pt-2">
+            <Button
+              variant="primary"
+              size="sm"
+              className="text-xs gap-1.5"
+              onClick={() => navigate('/student/chat')}
+            >
+              <Brain className="h-4 w-4" />
+              Discuss Results with AI Chat
+            </Button>
             <Button
               variant="outline"
               size="sm"

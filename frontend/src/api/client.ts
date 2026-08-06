@@ -173,6 +173,10 @@ class ApiClient {
     return this.request('/student/daily-logs');
   }
 
+  public async getStudentCounselors(): Promise<any> {
+    return this.request('/student/counselors');
+  }
+
   // Counselor API
   public async getCounselorAppointments(): Promise<any> {
     return this.request('/counselor/appointments');
