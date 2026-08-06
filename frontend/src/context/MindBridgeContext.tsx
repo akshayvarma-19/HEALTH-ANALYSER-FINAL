@@ -227,6 +227,41 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [crisisModeActive, setCrisisModeActive] = useState<boolean>(false);
   const [consentAccepted, setConsentAccepted] = useState<boolean>(false);
 
+  // Counselor appointments are created by students. Load the authenticated
+  // counselor's assigned records from the API whenever that portal is active.
+  useEffect(() => {
+    if (!isAuthenticated || userRole !== 'counselor') return;
+
+    let cancelled = false;
+    const loadCounselorAppointments = async () => {
+      try {
+        const response = await apiClient.getCounselorAppointments();
+        if (cancelled || !response?.appointments) return;
+
+        setAppointments(response.appointments.map((appointment: any): Appointment => ({
+          id: appointment.id,
+          studentId: appointment.studentId,
+          studentName: appointment.studentName,
+          counselorId: appointment.counselorId,
+          date: appointment.date,
+          timeSlot: appointment.timeSlot,
+          mode: appointment.mode,
+          status: appointment.status,
+          riskPriority: appointment.riskPriority === 'HIGH'
+            ? 'High'
+            : appointment.riskPriority === 'MEDIUM'
+              ? 'Medium'
+              : 'Low',
+        })));
+      } catch (error: any) {
+        console.warn('Unable to load counselor appointments:', error?.message);
+      }
+    };
+
+    void loadCounselorAppointments();
+    return () => { cancelled = true; };
+  }, [isAuthenticated, userRole]);
+
   // Independent Notifications per Portal
   const [studentNotifications, setStudentNotifications] = useState<RoleNotification[]>(initialStudentNotifications);
   const [counselorNotifications, setCounselorNotifications] = useState<RoleNotification[]>(initialCounselorNotifications);
@@ -424,13 +459,13 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setCounselorNotes(prev => [newNote, ...prev]);
   };
 
-  const updateAppointmentStatus = (appointmentId: string, status: Appointment['status']) => {
-    setAppointments(prev => prev.map(ap => {
-      if (ap.id === appointmentId) {
-        return { ...ap, status };
-      }
-      return ap;
-    }));
+  const updateAppointmentStatus = async (appointmentId: string, status: Appointment['status']) => {
+    try {
+      await apiClient.updateAppointmentStatus(appointmentId, status);
+      setAppointments(prev => prev.map(ap => ap.id === appointmentId ? { ...ap, status } : ap));
+    } catch (error: any) {
+      console.warn('Unable to update appointment status:', error?.message);
+    }
   };
 
   // Counselor: Submit Complaint

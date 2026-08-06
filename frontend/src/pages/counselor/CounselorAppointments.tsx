@@ -16,6 +16,17 @@ export const CounselorAppointments: React.FC = () => {
   };
 
   const getStudentRisk = (studentId: string) => {
+    const appointment = appointments.find(item => item.studentId === studentId);
+    if (appointment?.riskPriority) {
+      return {
+        level: appointment.riskPriority,
+        variant: appointment.riskPriority === 'High'
+          ? 'danger' as const
+          : appointment.riskPriority === 'Medium'
+            ? 'warning' as const
+            : 'success' as const,
+      };
+    }
     const studentAssessment = assessments.find(a => a.studentId === studentId);
     if (!studentAssessment) return { level: 'Medium', variant: 'warning' as const };
     if (studentAssessment.isCrisis || studentAssessment.wellnessScore < 50) return { level: 'High', variant: 'danger' as const };

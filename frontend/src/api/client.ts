@@ -153,6 +153,9 @@ class ApiClient {
     });
   }
 
+  public async getCounselorAvailability(date: string): Promise<any> {
+    return this.request(`/student/counselors/availability?date=${encodeURIComponent(date)}`);
+  }
   public async addDailyLog(log: { mood: number; waterIntake: number; sleepHours: number; exerciseMins: number; habitsCompleted: string[] }): Promise<any> {
     return this.request('/student/daily-log', {
       method: 'POST',
