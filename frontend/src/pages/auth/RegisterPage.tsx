@@ -30,6 +30,7 @@ export const RegisterPage: React.FC = () => {
   const [counselorName, setCounselorName] = useState('');
   const [counselorId, setCounselorId] = useState('');
   const [institutionId, setInstitutionId] = useState('');
+  const [username, setUsername] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -66,6 +67,7 @@ export const RegisterPage: React.FC = () => {
       if (activeTab === 'student') {
         await apiClient.registerStudent({
           name: studentName.trim(),
+          username: username.trim() || undefined,
           studentId: studentId.trim(),
           password: password.trim(),
           mobileNumber: mobileNumber.trim()
@@ -73,12 +75,14 @@ export const RegisterPage: React.FC = () => {
       } else if (activeTab === 'counselor') {
         await apiClient.registerCounselor({
           counselorName: counselorName.trim(),
+          username: username.trim() || undefined,
           counselorId: counselorId.trim(),
           password: password.trim(),
           mobileNumber: mobileNumber.trim()
         });
       } else if (activeTab === 'institution') {
         await apiClient.registerInstitution({
+          username: username.trim() || undefined,
           institutionId: institutionId.trim(),
           password: password.trim()
         });
@@ -132,7 +136,7 @@ export const RegisterPage: React.FC = () => {
           <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1.5 rounded-xl mb-6 text-xs font-bold">
             <button
               type="button"
-              onClick={() => { setActiveTab('student'); setErrorMsg(''); }}
+              onClick={() => { setActiveTab('student'); setErrorMsg(''); setUsername(''); }}
               className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1 transition-all ${
                 activeTab === 'student'
                   ? 'bg-indigo-600 text-white shadow-md'
@@ -144,7 +148,7 @@ export const RegisterPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => { setActiveTab('counselor'); setErrorMsg(''); }}
+              onClick={() => { setActiveTab('counselor'); setErrorMsg(''); setUsername(''); }}
               className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1 transition-all ${
                 activeTab === 'counselor'
                   ? 'bg-indigo-600 text-white shadow-md'
@@ -156,7 +160,7 @@ export const RegisterPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => { setActiveTab('institution'); setErrorMsg(''); }}
+              onClick={() => { setActiveTab('institution'); setErrorMsg(''); setUsername(''); }}
               className={`py-2 px-2.5 rounded-lg flex items-center justify-center gap-1 transition-all ${
                 activeTab === 'institution'
                   ? 'bg-indigo-600 text-white shadow-md'
@@ -223,6 +227,22 @@ export const RegisterPage: React.FC = () => {
                 </div>
 
                 <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Username (For Login) *</label>
+                  <div className="relative rounded-xl shadow-sm">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                      <User className="h-4 w-4" />
+                    </div>
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="e.g. akshayvarma"
+                      className="block w-full pl-9 pr-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Mobile Number *</label>
                   <div className="relative rounded-xl shadow-sm">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
@@ -279,6 +299,22 @@ export const RegisterPage: React.FC = () => {
                 </div>
 
                 <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Username (For Login) *</label>
+                  <div className="relative rounded-xl shadow-sm">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                      <User className="h-4 w-4" />
+                    </div>
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="e.g. ramsharma"
+                      className="block w-full pl-9 pr-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Mobile Number *</label>
                   <div className="relative rounded-xl shadow-sm">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
@@ -312,6 +348,22 @@ export const RegisterPage: React.FC = () => {
                       value={institutionId}
                       onChange={(e) => setInstitutionId(e.target.value)}
                       placeholder="e.g. INS-501"
+                      className="block w-full pl-9 pr-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Username (For Login) *</label>
+                  <div className="relative rounded-xl shadow-sm">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                      <User className="h-4 w-4" />
+                    </div>
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="e.g. srmuniv"
                       className="block w-full pl-9 pr-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900"
                     />
                   </div>

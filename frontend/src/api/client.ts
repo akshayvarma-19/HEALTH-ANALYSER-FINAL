@@ -64,7 +64,13 @@ class ApiClient {
       }
     }
 
-    const data = await response.json();
+    let data: any = {};
+    const text = await response.text();
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch (e) {
+      throw new Error(`API Request Failed with status ${response.status}: ${text || 'Invalid JSON response'}`);
+    }
     if (!response.ok || data.success === false) {
       throw new Error(data.message || 'API Request Failed');
     }
@@ -107,21 +113,21 @@ class ApiClient {
     return data;
   }
 
-  public async registerStudent(payload: { name: string; studentId: string; password: string; mobileNumber: string }): Promise<any> {
+  public async registerStudent(payload: { name: string; username?: string; studentId: string; password: string; mobileNumber: string }): Promise<any> {
     return this.request('/auth/student/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
-  public async registerCounselor(payload: { counselorName: string; counselorId: string; password: string; mobileNumber: string }): Promise<any> {
+  public async registerCounselor(payload: { counselorName: string; username?: string; counselorId: string; password: string; mobileNumber: string }): Promise<any> {
     return this.request('/auth/counselor/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
-  public async registerInstitution(payload: { institutionId: string; password: string }): Promise<any> {
+  public async registerInstitution(payload: { username?: string; institutionId: string; password: string }): Promise<any> {
     return this.request('/auth/institution/register', {
       method: 'POST',
       body: JSON.stringify(payload),
