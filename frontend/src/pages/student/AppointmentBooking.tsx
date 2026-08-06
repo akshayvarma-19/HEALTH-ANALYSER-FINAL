@@ -128,19 +128,19 @@ export const AppointmentBooking: React.FC = () => {
                     >
                       <div className="flex gap-3">
                         <img
-                          src={c.image}
+                          src={c.image || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=200&h=200'}
                           alt={c.name}
                           className="h-11 w-11 rounded-full object-cover border border-slate-200 flex-shrink-0"
                         />
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <h4 className="text-xs font-bold text-slate-900">{c.name}</h4>
-                            <Badge variant={c.status === 'Available' ? 'success' : 'warning'} className="text-[9px]">
-                              {c.status}
+                            <Badge variant={(c.status || 'Available') === 'Available' ? 'success' : 'warning'} className="text-[9px]">
+                              {c.status || 'Available'}
                             </Badge>
                           </div>
                           <div className="flex flex-wrap gap-1">
-                            {c.specialties.map((s, i) => (
+                            {(c.specialties || []).map((s, i) => (
                               <span key={i} className="text-[9px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-600 font-semibold border border-slate-200">
                                 {s}
                               </span>
@@ -150,8 +150,8 @@ export const AppointmentBooking: React.FC = () => {
                       </div>
                       
                       <div className="text-right flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto text-xs">
-                        <span className="font-bold text-slate-800">★ {c.rating}</span>
-                        <span className="text-[10px] text-slate-400">Lang: {c.languages[0]}</span>
+                        <span className="font-bold text-slate-800">★ {c.rating || 4.8}</span>
+                        <span className="text-[10px] text-slate-400">Lang: {c.languages ? c.languages[0] : 'English'}</span>
                       </div>
                     </div>
                   );

@@ -2,8 +2,8 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../config/db';
 import { AuthenticatedRequest } from '../middlewares/auth.middleware';
-import { calculateGAD7Score } from '../utils/gad7';
 import { logger } from '../config/logger';
+import { evaluateAssessment } from '../services/gemini.service';
 
 const gad7Schema = z.object({
   q1: z.number().min(0).max(3),
@@ -48,7 +48,22 @@ export async function submitAssessmentController(req: AuthenticatedRequest, res:
     }
 
     const answersInput = parseResult.data;
-    const gad7Calc = calculateGAD7Score(answersInput, student.user.name, student.studentIdCode);
+
+    // Fetch the latest daily mood to provide extra context to Gemini
+    const latestLog = await prisma.dailyWellnessLog.findFirst({
+      where: { studentId: student.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    const dailyMood = latestLog ? latestLog.mood : null;
+
+    // Call Gemini API to generate personalized summary, suggestions, and scores
+    const aiEvaluation = await evaluateAssessment(answersInput, dailyMood, student.user.name, student.studentIdCode);
+    
+    if (!aiEvaluation) {
+      return res.status(500).json({ success: false, message: 'AI Assessment Service is currently unavailable. Please try again later.' });
+    }
+
+    const gad7Calc = aiEvaluation;
 
     // Find a default counselor
     const defaultCounselor = await prisma.counselor.findFirst();
@@ -330,6 +345,37 @@ export async function getDailyLogsController(req: AuthenticatedRequest, res: Res
         exerciseMins: l.exerciseMins,
         habitsCompleted: l.habitsCompleted ? l.habitsCompleted.split(',') : [],
       })),
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
+  }
+}
+
+export async function getStudentCounselorsController(req: AuthenticatedRequest, res: Response) {
+  try {
+    const counselors = await prisma.counselor.findMany({
+      include: {
+        user: { select: { name: true, email: true } },
+      },
+    });
+
+    const formattedCounselors = counselors.map(c => ({
+      id: c.id,
+      name: c.user.name,
+      email: c.user.email,
+      counselorCode: c.counselorCode,
+      title: c.title,
+      specialties: c.specialties.split(',').map(s => s.trim()),
+      availability: c.availability.split(',').map(a => a.trim()),
+      image: c.image || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=200&h=200',
+      rating: 4.8,
+      languages: ['English', 'Hindi'],
+      status: 'Available'
+    }));
+
+    return res.status(200).json({
+      success: true,
+      counselors: formattedCounselors,
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message || 'Internal server error' });

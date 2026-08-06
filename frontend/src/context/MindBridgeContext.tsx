@@ -206,6 +206,19 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const [counselors, setCounselors] = useState<Counselor[]>(initialCounselors);
+  
+  useEffect(() => {
+    if (isAuthenticated) {
+      apiClient.getStudentCounselors().then(data => {
+        if (data && data.counselors && data.counselors.length > 0) {
+          setCounselors(data.counselors);
+        }
+      }).catch(err => {
+        console.error('Failed to fetch real counselors, falling back to dummy data:', err);
+      });
+    }
+  }, [isAuthenticated]);
+
   const [queue, setQueue] = useState<StudentQueueItem[]>(initialQueue);
   const [appointments, setAppointments] = useState<Appointment[]>(initialAppointments);
   const [assessments, setAssessments] = useState<WellnessAssessment[]>(initialAssessments);

@@ -64,7 +64,16 @@ class ApiClient {
       }
     }
 
-    const data = await response.json();
+    let data;
+    try {
+      data = await response.json();
+    } catch (e) {
+      if (!response.ok) {
+        throw new Error(`API Request Failed with status ${response.status}`);
+      }
+      return {} as T;
+    }
+
     if (!response.ok || data.success === false) {
       throw new Error(data.message || 'API Request Failed');
     }
@@ -107,21 +116,21 @@ class ApiClient {
     return data;
   }
 
-  public async registerStudent(payload: { name: string; studentId: string; password: string; mobileNumber: string }): Promise<any> {
+  public async registerStudent(payload: { name: string; username?: string; studentId: string; password: string; mobileNumber: string }): Promise<any> {
     return this.request('/auth/student/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
-  public async registerCounselor(payload: { counselorName: string; counselorId: string; password: string; mobileNumber: string }): Promise<any> {
+  public async registerCounselor(payload: { counselorName: string; username?: string; counselorId: string; password: string; mobileNumber: string }): Promise<any> {
     return this.request('/auth/counselor/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   }
 
-  public async registerInstitution(payload: { institutionId: string; password: string }): Promise<any> {
+  public async registerInstitution(payload: { username?: string; institutionId: string; password: string }): Promise<any> {
     return this.request('/auth/institution/register', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -162,6 +171,10 @@ class ApiClient {
 
   public async getDailyLogs(): Promise<any> {
     return this.request('/student/daily-logs');
+  }
+
+  public async getStudentCounselors(): Promise<any> {
+    return this.request('/student/counselors');
   }
 
   // Counselor API

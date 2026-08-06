@@ -7,6 +7,7 @@ import {
   getStudentAppointmentsController,
   addDailyLogController,
   getDailyLogsController,
+  getStudentCounselorsController,
 } from '../controllers/student.controller';
 
 const router = Router();
@@ -20,5 +21,6 @@ router.post('/appointments', bookAppointmentController);
 router.get('/appointments', getStudentAppointmentsController);
 router.post('/daily-log', addDailyLogController);
 router.get('/daily-logs', getDailyLogsController);
+router.get('/counselors', getStudentCounselorsController);
 
 export default router;

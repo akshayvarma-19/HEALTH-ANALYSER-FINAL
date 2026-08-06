@@ -25,6 +25,7 @@ export const RegisterPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'student' | 'counselor' | 'institution'>(initialRoleParam);
 
   // Form State
+  const [username, setUsername] = useState('');
   const [studentName, setStudentName] = useState('');
   const [studentId, setStudentId] = useState('');
   const [counselorName, setCounselorName] = useState('');
@@ -45,6 +46,7 @@ export const RegisterPage: React.FC = () => {
     setSuccessMsg('');
 
     // Validation
+    if (!username.trim()) return setErrorMsg('Username is required.');
     if (activeTab === 'student') {
       if (!studentName.trim()) return setErrorMsg('Student Name is required.');
       if (!studentId.trim()) return setErrorMsg('Student ID is required.');
@@ -66,6 +68,7 @@ export const RegisterPage: React.FC = () => {
       if (activeTab === 'student') {
         await apiClient.registerStudent({
           name: studentName.trim(),
+          username: username.trim() || undefined,
           studentId: studentId.trim(),
           password: password.trim(),
           mobileNumber: mobileNumber.trim()
@@ -73,12 +76,14 @@ export const RegisterPage: React.FC = () => {
       } else if (activeTab === 'counselor') {
         await apiClient.registerCounselor({
           counselorName: counselorName.trim(),
+          username: username.trim() || undefined,
           counselorId: counselorId.trim(),
           password: password.trim(),
           mobileNumber: mobileNumber.trim()
         });
       } else if (activeTab === 'institution') {
         await apiClient.registerInstitution({
+          username: username.trim() || undefined,
           institutionId: institutionId.trim(),
           password: password.trim()
         });
@@ -318,6 +323,24 @@ export const RegisterPage: React.FC = () => {
                 </div>
               </>
             )}
+
+            {/* USERNAME FIELD (SHARED) */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Username (For Login) *</label>
+              <div className="relative rounded-xl shadow-sm">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <User className="h-4 w-4" />
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="e.g. custom_user_1"
+                  className="block w-full pl-9 pr-3 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium text-slate-900"
+                />
+              </div>
+            </div>
 
             {/* PASSWORD FIELD (SHARED) */}
             <div>
