@@ -31,6 +31,22 @@ export const StudentDashboard: React.FC = () => {
   const [activeMood, setActiveMood] = useState<number | null>(null);
   const [moodLogged, setMoodLogged] = useState(false);
 
+  React.useEffect(() => {
+    // Fetch real daily logs from backend to check if mood was logged today
+    import('../../api/client').then(({ apiClient }) => {
+      apiClient.getDailyLogs().then(res => {
+        if (res && res.logs) {
+          const todayStr = new Date().toISOString().split('T')[0];
+          const todaysLog = res.logs.find((log: any) => log.date === todayStr || log.date.startsWith(todayStr));
+          if (todaysLog) {
+            setMoodLogged(true);
+            setActiveMood(todaysLog.mood);
+          }
+        }
+      }).catch(err => console.error("Failed to fetch daily logs:", err));
+    });
+  }, []);
+
   // Calculate consecutive streak (mock simple count of logs)
   const streak = dailyLogs.length;
 

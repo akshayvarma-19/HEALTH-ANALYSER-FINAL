@@ -2,8 +2,9 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../config/db';
 import { AuthenticatedRequest } from '../middlewares/auth.middleware';
-import { calculateGAD7Score } from '../utils/gad7';
 import { logger } from '../config/logger';
+import { syncActiveCaseFromAssessment } from '../services/active-case.service';
+import { evaluateAssessment } from '../services/gemini.service';
 
 const gad7Schema = z.object({
   q1: z.number().min(0).max(3),
@@ -48,7 +49,22 @@ export async function submitAssessmentController(req: AuthenticatedRequest, res:
     }
 
     const answersInput = parseResult.data;
-    const gad7Calc = calculateGAD7Score(answersInput, student.user.name, student.studentIdCode);
+
+    // Fetch the latest daily mood to provide extra context to Gemini
+    const latestLog = await prisma.dailyWellnessLog.findFirst({
+      where: { studentId: student.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    const dailyMood = latestLog ? latestLog.mood : null;
+
+    // Call Gemini API to generate personalized summary, suggestions, and scores
+    const aiEvaluation = await evaluateAssessment(answersInput, dailyMood, student.user.name, student.studentIdCode);
+    
+    if (!aiEvaluation) {
+      return res.status(500).json({ success: false, message: 'AI Assessment Service is currently unavailable. Please try again later.' });
+    }
+
+    const gad7Calc = aiEvaluation;
 
     // Find a default counselor
     const defaultCounselor = await prisma.counselor.findFirst();
@@ -89,6 +105,8 @@ export async function submitAssessmentController(req: AuthenticatedRequest, res:
         data: { crisisMode: true },
       });
     }
+
+    await syncActiveCaseFromAssessment(student, assessment, defaultCounselor);
 
     return res.status(201).json({
       success: true,
@@ -180,6 +198,17 @@ export async function bookAppointmentController(req: AuthenticatedRequest, res: 
 
     if (!targetCounselor) {
       return res.status(404).json({ success: false, message: 'No counselor available' });
+    }
+
+    const configuredSlots = targetCounselor.availability.split(',').map(slot => slot.trim());
+    if (!configuredSlots.includes(timeSlot)) {
+      return res.status(400).json({ success: false, message: 'Selected time slot is not available for this counselor' });
+    }
+    const conflictingBooking = await prisma.appointment.findFirst({
+      where: { counselorId: targetCounselor.id, date, timeSlot, status: { in: ['PENDING', 'APPROVED'] } },
+    });
+    if (conflictingBooking) {
+      return res.status(409).json({ success: false, message: 'This time slot was just booked. Please choose another.' });
     }
 
     const latestAssessment = await prisma.assessment.findFirst({
@@ -330,6 +359,75 @@ export async function getDailyLogsController(req: AuthenticatedRequest, res: Res
         exerciseMins: l.exerciseMins,
         habitsCompleted: l.habitsCompleted ? l.habitsCompleted.split(',') : [],
       })),
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
+  }
+}
+
+export async function getCounselorAvailabilityController(req: AuthenticatedRequest, res: Response) {
+  try {
+    const date = typeof req.query.date === 'string' && req.query.date ? req.query.date : new Date().toISOString().slice(0, 10);
+    const counselors = await prisma.counselor.findMany({
+      include: { user: true },
+      orderBy: { user: { name: 'asc' } },
+    });
+    const bookings = await prisma.appointment.findMany({
+      where: { date, status: { in: ['PENDING', 'APPROVED'] } },
+      select: { counselorId: true, timeSlot: true },
+    });
+    const bookedSlots = new Map<string, Set<string>>();
+    bookings.forEach(booking => {
+      const slots = bookedSlots.get(booking.counselorId) || new Set<string>();
+      slots.add(booking.timeSlot);
+      bookedSlots.set(booking.counselorId, slots);
+    });
+
+    const availableCounselors = counselors.map(counselor => {
+      const configuredSlots = counselor.availability.split(',').map(slot => slot.trim()).filter(Boolean);
+      const freeSlots = configuredSlots.filter(slot => !bookedSlots.get(counselor.id)?.has(slot));
+      return {
+        id: counselor.counselorCode,
+        internalId: counselor.id,
+        name: counselor.user.name,
+        availabilityStatus: freeSlots.length ? 'Available' : 'Fully Booked',
+        availableTimeSlots: freeSlots,
+        nextAvailableSlot: freeSlots[0] || null,
+        specialties: counselor.specialties.split(',').map(item => item.trim()),
+      };
+    }).filter(counselor => counselor.availableTimeSlots.length > 0);
+
+    return res.status(200).json({ success: true, date, totalAvailableCounselors: availableCounselors.length, counselors: availableCounselors });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message || 'Failed to load counselor availability' });
+  }
+}
+
+export async function getStudentCounselorsController(req: AuthenticatedRequest, res: Response) {
+  try {
+    const counselors = await prisma.counselor.findMany({
+      include: {
+        user: { select: { name: true, email: true } },
+      },
+    });
+
+    const formattedCounselors = counselors.map(c => ({
+      id: c.id,
+      name: c.user.name,
+      email: c.user.email,
+      counselorCode: c.counselorCode,
+      title: c.title,
+      specialties: c.specialties.split(',').map(s => s.trim()),
+      availability: c.availability.split(',').map(a => a.trim()),
+      image: c.image || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=200&h=200',
+      rating: 4.8,
+      languages: ['English', 'Hindi'],
+      status: 'Available'
+    }));
+
+    return res.status(200).json({
+      success: true,
+      counselors: formattedCounselors,
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message || 'Internal server error' });

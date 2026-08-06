@@ -13,8 +13,8 @@ export interface TokenPayload {
 }
 
 export function generateTokens(payload: TokenPayload) {
-  const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '1d' });
-  const refreshToken = jwt.sign(payload, JWT_REFRESH_SECRET, { expiresIn: '7d' });
+  const accessToken = jwt.sign({ ...payload, rnd: Math.random() }, JWT_SECRET, { expiresIn: '1d' });
+  const refreshToken = jwt.sign({ ...payload, rnd: Math.random() }, JWT_REFRESH_SECRET, { expiresIn: '7d' });
   return { accessToken, refreshToken };
 }
 

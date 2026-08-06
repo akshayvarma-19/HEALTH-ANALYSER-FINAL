@@ -61,6 +61,7 @@ export interface Appointment {
   timeSlot: string;
   status: 'Pending' | 'Approved' | 'Completed' | 'Cancelled';
   mode: 'Video' | 'Audio' | 'In-Person';
+  riskPriority?: 'High' | 'Medium' | 'Low';
   notes?: string;
 }
 

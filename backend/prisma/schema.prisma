@@ -39,6 +39,12 @@ enum ComplaintStatus {
   RESOLVED
 }
 
+enum CaseStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+}
+
 model User {
   id           String        @id @default(uuid())
   username     String        @unique
@@ -95,6 +101,7 @@ model Student {
   dailyLogs      DailyWellnessLog[]
   chatHistories  ChatHistory[]
   notifications  Notification[]
+  activeCase     ActiveCase?
 
   @@map("students")
 }
@@ -116,6 +123,7 @@ model Counselor {
   appointments  Appointment[]
   complaints    Complaint[]
   notifications Notification[]
+  activeCases   ActiveCase[]
 
   @@map("counselors")
 }
@@ -192,6 +200,44 @@ model Appointment {
   @@map("appointments")
 }
 
+model ActiveCase {
+  id                  String     @id @default(uuid())
+  studentId           String     @unique
+  counselorId         String?
+  latestAssessmentId  String?
+  diagnosticSummary   String     @db.Text
+  stressLevel         StressLevel
+  anxietyScore        Int
+  anxietySeverity     String
+  depressionIndicator Int        @default(0)
+  overallRisk         RiskLevel
+  recommendations     String     @db.Text
+  status              CaseStatus @default(OPEN)
+  priority            RiskLevel
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  student             Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  counselor           Counselor? @relation(fields: [counselorId], references: [id], onDelete: SetNull)
+  timeline            CaseTimeline[]
+
+  @@index([counselorId])
+  @@map("active_cases")
+}
+
+model CaseTimeline {
+  id           String     @id @default(uuid())
+  activeCaseId String
+  eventType    String
+  description  String     @db.Text
+  metadata     String?    @db.Text
+  createdAt    DateTime   @default(now())
+
+  activeCase   ActiveCase @relation(fields: [activeCaseId], references: [id], onDelete: Cascade)
+
+  @@index([activeCaseId, createdAt])
+  @@map("case_timelines")
+}
 model Complaint {
   id             String          @id @default(uuid())
   complaintCode  String          @unique // e.g. cmp-123

@@ -13,6 +13,7 @@ const loginSchema = z.object({
 
 const registerStudentSchema = z.object({
   name: z.string().min(1, 'Student Name is required'),
+  username: z.string().optional(),
   studentId: z.string().min(1, 'Student ID is required'),
   password: z.string().min(1, 'Password is required'),
   mobileNumber: z.string().min(1, 'Mobile Number is required'),
@@ -20,12 +21,14 @@ const registerStudentSchema = z.object({
 
 const registerCounselorSchema = z.object({
   counselorName: z.string().min(1, 'Counselor Name is required'),
+  username: z.string().optional(),
   counselorId: z.string().min(1, 'Counselor ID is required'),
   password: z.string().min(1, 'Password is required'),
   mobileNumber: z.string().min(1, 'Mobile Number is required'),
 });
 
 const registerInstitutionSchema = z.object({
+  username: z.string().optional(),
   institutionId: z.string().min(1, 'Institution ID is required'),
   password: z.string().min(1, 'Password is required'),
 });
@@ -39,11 +42,19 @@ export async function loginController(req: Request, res: Response) {
 
     const { role, username, password } = parseResult.data;
     const dbRole = role.toUpperCase() as 'STUDENT' | 'COUNSELOR' | 'INSTITUTION';
+    const cleanUsername = username.toLowerCase().trim();
+    const cleanInput = username.trim();
 
     const user = await prisma.user.findFirst({
       where: {
-        username: username.toLowerCase().trim(),
         role: dbRole,
+        OR: [
+          { username: cleanUsername },
+          { email: cleanUsername },
+          role === 'student' ? { student: { studentIdCode: cleanInput } } : {},
+          role === 'counselor' ? { counselor: { counselorCode: cleanInput } } : {},
+          role === 'institution' ? { institution: { institutionCode: cleanInput } } : {},
+        ].filter((cond) => Object.keys(cond).length > 0),
       },
       include: {
         student: true,
@@ -108,9 +119,9 @@ export async function registerStudentController(req: Request, res: Response) {
       return res.status(400).json({ success: false, message: 'Invalid registration inputs', errors: parseResult.error.flatten() });
     }
 
-    const { name, studentId, password, mobileNumber } = parseResult.data;
+    const { name, username: reqUsername, studentId, password, mobileNumber } = parseResult.data;
     const cleanStudentId = studentId.trim();
-    const username = cleanStudentId.toLowerCase();
+    const username = reqUsername && reqUsername.trim() ? reqUsername.trim().toLowerCase() : cleanStudentId.toLowerCase();
     const email = `${username}@student.edu`;
 
     const existingUser = await prisma.user.findFirst({
@@ -124,7 +135,10 @@ export async function registerStudentController(req: Request, res: Response) {
     });
 
     if (existingUser) {
-      return res.status(409).json({ success: false, message: 'Student ID already registered. Please login.' });
+      if (existingUser.username === username) {
+        return res.status(409).json({ success: false, message: 'Username is already taken.' });
+      }
+      return res.status(409).json({ success: false, message: 'Student ID or Email already registered. Please login.' });
     }
 
     const hashedPassword = await bcrypt.hash(password.trim(), 10);
@@ -171,9 +185,9 @@ export async function registerCounselorController(req: Request, res: Response) {
       return res.status(400).json({ success: false, message: 'Invalid registration inputs', errors: parseResult.error.flatten() });
     }
 
-    const { counselorName, counselorId, password, mobileNumber } = parseResult.data;
+    const { counselorName, username: reqUsername, counselorId, password, mobileNumber } = parseResult.data;
     const cleanCounselorId = counselorId.trim();
-    const username = cleanCounselorId.toLowerCase();
+    const username = reqUsername && reqUsername.trim() ? reqUsername.trim().toLowerCase() : cleanCounselorId.toLowerCase();
     const email = `${username}@counselor.edu`;
 
     const existingUser = await prisma.user.findFirst({
@@ -187,7 +201,10 @@ export async function registerCounselorController(req: Request, res: Response) {
     });
 
     if (existingUser) {
-      return res.status(409).json({ success: false, message: 'Counselor ID already registered. Please login.' });
+      if (existingUser.username === username) {
+        return res.status(409).json({ success: false, message: 'Username is already taken.' });
+      }
+      return res.status(409).json({ success: false, message: 'Counselor ID or Email already registered. Please login.' });
     }
 
     const hashedPassword = await bcrypt.hash(password.trim(), 10);
@@ -234,9 +251,9 @@ export async function registerInstitutionController(req: Request, res: Response)
       return res.status(400).json({ success: false, message: 'Invalid registration inputs', errors: parseResult.error.flatten() });
     }
 
-    const { institutionId, password } = parseResult.data;
+    const { username: reqUsername, institutionId, password } = parseResult.data;
     const cleanInstId = institutionId.trim();
-    const username = cleanInstId.toLowerCase();
+    const username = reqUsername && reqUsername.trim() ? reqUsername.trim().toLowerCase() : cleanInstId.toLowerCase();
     const email = `${username}@institution.edu`;
 
     const existingUser = await prisma.user.findFirst({
@@ -250,7 +267,10 @@ export async function registerInstitutionController(req: Request, res: Response)
     });
 
     if (existingUser) {
-      return res.status(409).json({ success: false, message: 'Institution ID already registered. Please login.' });
+      if (existingUser.username === username) {
+        return res.status(409).json({ success: false, message: 'Username is already taken.' });
+      }
+      return res.status(409).json({ success: false, message: 'Institution ID or Email already registered. Please login.' });
     }
 
     const hashedPassword = await bcrypt.hash(password.trim(), 10);
