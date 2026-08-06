@@ -190,6 +190,19 @@ export const LoginPage: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* Sign Up Link */}
+          <div className="mt-6 border-t border-slate-700/60 pt-4 text-center">
+            <p className="text-xs text-slate-400">
+              Don't have an account yet?{' '}
+              <button
+                onClick={() => navigate(`/register?role=${activeTab}`)}
+                className="font-bold text-indigo-400 hover:text-indigo-300 transition-colors focus:outline-none"
+              >
+                Create Account
+              </button>
+            </p>
+          </div>
         </div>
       </main>
 

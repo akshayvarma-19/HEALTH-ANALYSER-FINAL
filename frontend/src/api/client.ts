@@ -107,6 +107,27 @@ class ApiClient {
     return data;
   }
 
+  public async registerStudent(payload: { name: string; studentId: string; password: string; mobileNumber: string }): Promise<any> {
+    return this.request('/auth/student/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public async registerCounselor(payload: { counselorName: string; counselorId: string; password: string; mobileNumber: string }): Promise<any> {
+    return this.request('/auth/counselor/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public async registerInstitution(payload: { institutionId: string; password: string }): Promise<any> {
+    return this.request('/auth/institution/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   public async logout(): Promise<void> {
     try {
       await this.request('/auth/logout', {

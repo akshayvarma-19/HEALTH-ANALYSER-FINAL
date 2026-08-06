@@ -61,7 +61,7 @@ export async function getCounselorAppointmentsController(req: AuthenticatedReque
     });
   } catch (error: any) {
     logger.error(`Get Counselor Appointments Error: ${error.message}`);
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -82,7 +82,7 @@ export async function updateAppointmentStatusController(req: AuthenticatedReques
 
     return res.status(200).json({ success: true, message: 'Appointment status updated', updated });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Failed to update appointment status' });
+    return res.status(500).json({ success: false, message: error.message || 'Failed to update appointment status' });
   }
 }
 
@@ -139,7 +139,7 @@ export async function getAssignedStudentsCasesController(req: AuthenticatedReque
       cases: Array.from(studentsMap.values()),
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -187,7 +187,7 @@ export async function submitCounselorComplaintController(req: AuthenticatedReque
       },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -220,6 +220,6 @@ export async function getCounselorComplaintsController(req: AuthenticatedRequest
       })),
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }

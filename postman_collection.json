@@ -1,0 +1,611 @@
+{
+	"info": {
+		"_postman_id": "mindbridge-health-analyser-v2",
+		"name": "MindBridge Health Analyser v2 API",
+		"description": "Postman collection for testing all backend REST API endpoints of HEALTH-ANALYSER-v2 (MindBridge)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:5000",
+			"type": "string"
+		},
+		{
+			"key": "studentToken",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "counselorToken",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "institutionToken",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "0. System Health Check",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/health",
+					"host": ["{{baseUrl}}"],
+					"path": ["api", "health"]
+				}
+			}
+		},
+		{
+			"name": "1. Authentication",
+			"item": [
+				{
+					"name": "Register - Student",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"John Doe\",\n  \"studentId\": \"STU-999\",\n  \"password\": \"pass123\",\n  \"mobileNumber\": \"+91 9876543210\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/student/register",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "student", "register"]
+						}
+					}
+				},
+				{
+					"name": "Register - Counselor",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"counselorName\": \"Dr. Jane Smith\",\n  \"counselorId\": \"CNS-888\",\n  \"password\": \"pass123\",\n  \"mobileNumber\": \"+91 9876543211\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/counselor/register",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "counselor", "register"]
+						}
+					}
+				},
+				{
+					"name": "Register - Institution",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"institutionId\": \"INS-777\",\n  \"password\": \"pass123\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/institution/register",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "institution", "register"]
+						}
+					}
+				},
+				{
+					"name": "Login - Student (akshay)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"role\": \"student\",\n  \"username\": \"akshay\",\n  \"password\": \"123\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "login"]
+						}
+					}
+				},
+				{
+					"name": "Login - Counselor (ram)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"role\": \"counselor\",\n  \"username\": \"ram\",\n  \"password\": \"123\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "login"]
+						}
+					}
+				},
+				{
+					"name": "Login - Institution (srm)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"role\": \"institution\",\n  \"username\": \"srm\",\n  \"password\": \"123\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "login"]
+						}
+					}
+				},
+				{
+					"name": "Refresh Token",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"refreshToken\": \"YOUR_REFRESH_TOKEN_HERE\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/refresh-token",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "refresh-token"]
+						}
+					}
+				},
+				{
+					"name": "Logout",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"refreshToken\": \"YOUR_REFRESH_TOKEN_HERE\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/logout",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "logout"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Student APIs",
+			"item": [
+				{
+					"name": "Submit GAD-7 Assessment",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{studentToken}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"q1\": 2,\n  \"q2\": 1,\n  \"q3": 3,\n  \"q4\": 0,\n  \"q5\": 2,\n  \"q6\": 1,\n  \"q7\": 2\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/student/assessment",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "student", "assessment"]
+						}
+					}
+				},
+				{
+					"name": "Get Assessment History",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{studentToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/student/assessments",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "student", "assessments"]
+						}
+					}
+				},
+				{
+					"name": "Book Appointment",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{studentToken}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"counselorId\": \"CNS-201\",\n  \"date\": \"2026-08-10\",\n  \"timeSlot\": \"10:00 - 11:00\",\n  \"mode\": \"Video\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/student/appointments",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "student", "appointments"]
+						}
+					}
+				},
+				{
+					"name": "Get Student Appointments",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{studentToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/student/appointments",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "student", "appointments"]
+						}
+					}
+				},
+				{
+					"name": "Add Daily Wellness Log",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{studentToken}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"mood\": 4,\n  \"waterIntake\": 2.5,\n  \"sleepHours\": 7.5,\n  \"exerciseMins\": 30,\n  \"habitsCompleted\": [\"Meditation\", \"Journaling\"]\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/student/daily-log",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "student", "daily-log"]
+						}
+					}
+				},
+				{
+					"name": "Get Daily Logs",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{studentToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/student/daily-logs",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "student", "daily-logs"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "3. Counselor APIs",
+			"item": [
+				{
+					"name": "Get Counselor Appointments",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{counselorToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/counselor/appointments",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "counselor", "appointments"]
+						}
+					}
+				},
+				{
+					"name": "Update Appointment Status",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{counselorToken}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"APPROVED\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/counselor/appointments/:id/status",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "counselor", "appointments", ":id", "status"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "APPOINTMENT_ID_HERE"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Assigned Student Cases",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{counselorToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/counselor/cases",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "counselor", "cases"]
+						}
+					}
+				},
+				{
+					"name": "Submit Counselor Complaint",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{counselorToken}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"category\": \"Facility\",\n  \"subject\": \"Audio equipment malfunctioning\",\n  \"description\": \"Mic output cuts out during online counseling sessions.\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/counselor/complaints",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "counselor", "complaints"]
+						}
+					}
+				},
+				{
+					"name": "Get Counselor Complaints",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{counselorToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/counselor/complaints",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "counselor", "complaints"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "4. Institution APIs",
+			"item": [
+				{
+					"name": "Get Institution Analytics",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{institutionToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/institution/analytics",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "institution", "analytics"]
+						}
+					}
+				},
+				{
+					"name": "Get Counselor Workload & Stats",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{institutionToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/institution/counselors",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "institution", "counselors"]
+						}
+					}
+				},
+				{
+					"name": "Get Campus Complaints",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{institutionToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/institution/complaints",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "institution", "complaints"]
+						}
+					}
+				},
+				{
+					"name": "Resolve Campus Complaint",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{institutionToken}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"resolutionNotes\": \"Replaced audio equipment in consultation room 302.\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/institution/complaints/:id/resolve",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "institution", "complaints", ":id", "resolve"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "COMPLAINT_ID_HERE"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Campus Hotspots",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{institutionToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/institution/hotspots",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "institution", "hotspots"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "5. AI Chat Assistant",
+			"item": [
+				{
+					"name": "Send Message to AI Companion",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{studentToken}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"message\": \"I am feeling very anxious about upcoming exams, can you suggest box breathing steps?\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/chat",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "chat"]
+						}
+					}
+				},
+				{
+					"name": "Get AI Chat History",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{studentToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/chat/history",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "chat", "history"]
+						}
+					}
+				}
+			]
+		}
+	]
+}

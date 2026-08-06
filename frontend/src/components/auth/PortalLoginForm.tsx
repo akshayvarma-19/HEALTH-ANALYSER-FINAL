@@ -186,12 +186,17 @@ export const PortalLoginForm: React.FC<PortalLoginFormProps> = ({
             </button>
           </form>
 
-          {/* Quick Demo Hint */}
-          <div className="mt-6 border-t border-slate-100 pt-4 text-center">
-            <p className="text-[11px] text-slate-400 font-medium">
-              {role === 'student' && 'Demo credentials: akshay / 123 or deshana / 123'}
-              {role === 'counselor' && 'Demo credentials: ram / 123'}
-              {role === 'institution' && 'Demo credentials: srm / 123'}
+          {/* Create Account Link */}
+          <div className="mt-6 border-t border-slate-100 pt-4 text-center space-y-2">
+            <p className="text-xs text-slate-600 font-medium">
+              Don't have an account?{' '}
+              <button
+                type="button"
+                onClick={() => navigate(`/register?role=${role}`)}
+                className="font-bold text-indigo-600 hover:text-indigo-800 focus:outline-none"
+              >
+                Create Account
+              </button>
             </p>
           </div>
         </div>

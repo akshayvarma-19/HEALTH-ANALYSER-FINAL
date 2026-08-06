@@ -38,7 +38,7 @@ export async function getInstitutionAnalyticsController(req: AuthenticatedReques
     });
   } catch (error: any) {
     logger.error(`Institution Analytics Error: ${error.message}`);
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -64,7 +64,7 @@ export async function getInstitutionCounselorsController(req: AuthenticatedReque
       })),
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -90,7 +90,7 @@ export async function getInstitutionComplaintsController(req: AuthenticatedReque
       })),
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -109,7 +109,7 @@ export async function resolveComplaintController(req: AuthenticatedRequest, res:
 
     return res.status(200).json({ success: true, message: 'Complaint resolved', updated });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Failed to resolve complaint' });
+    return res.status(500).json({ success: false, message: error.message || 'Failed to resolve complaint' });
   }
 }
 
@@ -131,6 +131,6 @@ export async function getCampusHotspotsController(req: AuthenticatedRequest, res
       })),
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }

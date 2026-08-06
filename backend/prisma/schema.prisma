@@ -1,4 +1,4 @@
-// Prisma schema for MindBridge
+// Prisma schema for MindBridge (MySQL)
 generator client {
   provider = "prisma-client-js"
 }
@@ -46,6 +46,7 @@ model User {
   role         Role
   name         String
   email        String        @unique
+  mobileNumber String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   
@@ -144,7 +145,7 @@ model Assessment {
   stressLevel           StressLevel
   sleepQuality          String             // Poor, Average, Good, Excellent
   aiSummary             String             @db.Text
-  suggestedActivities   String             @db.Text // JSON string or comma-separated
+  suggestedActivities   String             @db.Text
   recommendedCounselorId String?
   whyThisScore          String             @db.Text
   confidence            Int                @default(95)
@@ -231,7 +232,7 @@ model Report {
   id          String   @id @default(uuid())
   title       String
   period      String
-  metrics     String   @db.Text // JSON metrics
+  metrics     String   @db.Text
   downloadUrl String?
   createdAt   DateTime @default(now())
 
@@ -255,7 +256,7 @@ model DailyWellnessLog {
   studentId        String
   date             String
   mood             Int      @default(3)
-  waterIntake      Int      @default(0) // ml
+  waterIntake      Float    @default(0) // ml
   sleepHours       Float    @default(7)
   exerciseMins     Int      @default(0)
   habitsCompleted  String   @default("") // comma-separated

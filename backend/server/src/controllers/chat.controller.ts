@@ -25,7 +25,7 @@ export async function chatController(req: AuthenticatedRequest, res: Response) {
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Chat service error' });
+    return res.status(500).json({ success: false, message: error.message || 'Chat service error' });
   }
 }
 
@@ -54,6 +54,6 @@ export async function getChatHistoryController(req: AuthenticatedRequest, res: R
       })),
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Failed to retrieve chat history' });
+    return res.status(500).json({ success: false, message: error.message || 'Failed to retrieve chat history' });
   }
 }

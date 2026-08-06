@@ -101,7 +101,7 @@ export async function submitAssessmentController(req: AuthenticatedRequest, res:
     });
   } catch (error: any) {
     logger.error(`Assessment Submit Error: ${error.message}`);
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -138,7 +138,7 @@ export async function getAssessmentHistoryController(req: AuthenticatedRequest, 
       })),
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -223,7 +223,7 @@ export async function bookAppointmentController(req: AuthenticatedRequest, res: 
     });
   } catch (error: any) {
     logger.error(`Book Appointment Error: ${error.message}`);
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -258,7 +258,7 @@ export async function getStudentAppointmentsController(req: AuthenticatedRequest
       })),
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -300,7 +300,7 @@ export async function addDailyLogController(req: AuthenticatedRequest, res: Resp
       },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -332,6 +332,6 @@ export async function getDailyLogsController(req: AuthenticatedRequest, res: Res
       })),
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }

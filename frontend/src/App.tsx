@@ -13,6 +13,7 @@ import LoginPage from './pages/LoginPage';
 import StudentLoginPage from './pages/auth/StudentLoginPage';
 import CounselorLoginPage from './pages/auth/CounselorLoginPage';
 import InstitutionLoginPage from './pages/auth/InstitutionLoginPage';
+import RegisterPage from './pages/auth/RegisterPage';
 
 // Student Pages
 import StudentDashboard from './pages/student/StudentDashboard';
@@ -55,6 +56,7 @@ export const App: React.FC = () => {
           <Route path="/student/login" element={<StudentLoginPage />} />
           <Route path="/counselor/login" element={<CounselorLoginPage />} />
           <Route path="/institution/login" element={<InstitutionLoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
 
           {/* Protected Student Sub-routes */}
           <Route element={<ProtectedRoute requiredRole="student" />}>

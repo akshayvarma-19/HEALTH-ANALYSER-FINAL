@@ -7,8 +7,11 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Node dependencies & build outputs
 node_modules
+**/node_modules
 dist
+**/dist
 dist-ssr
 *.local
 
@@ -23,7 +26,9 @@ dist-ssr
 *.sln
 *.sw?
 
-# Environment & Build Outputs
+# Environment & Database Files
 .env
+**/.env
+*.db
+*.sqlite
 dist-server
-

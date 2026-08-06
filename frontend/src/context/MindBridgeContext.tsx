@@ -125,10 +125,10 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   let initialRole: 'student' | 'counselor' | 'institution' = 'student';
   let initialUser: ActiveUser = {
     role: 'student',
-    id: demoStudents[0].id,
-    name: demoStudents[0].name,
-    email: demoStudents[0].email,
-    department: demoStudents[0].department
+    id: demoStudents[0]?.id || '',
+    name: demoStudents[0]?.name || '',
+    email: demoStudents[0]?.email || '',
+    department: demoStudents[0]?.department || ''
   };
 
   if (storedSessionStr) {
