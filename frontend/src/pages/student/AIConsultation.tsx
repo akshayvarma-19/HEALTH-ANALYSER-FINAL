@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useMindBridge } from '../../context/MindBridgeContext';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -32,16 +32,11 @@ interface Question {
 export const AIConsultation: React.FC = () => {
   const navigate = useNavigate();
   const { submitAssessment, counselors, bookAppointment } = useMindBridge();
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  
   const [currentStep, setCurrentStep] = useState(0);
-  const [answers, setAnswers] = useState<any>({
-    q1: 0,
-    q2: 0,
-    q3: 0,
-    q4: 0,
-    q5: 0,
-    q6: 0,
-    q7: 0
-  });
+  const [answers, setAnswers] = useState<any>({});
 
   const [results, setResults] = useState<any>(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
@@ -53,57 +48,57 @@ export const AIConsultation: React.FC = () => {
     { val: 3, label: 'Nearly every day (3)' }
   ];
 
-  const questions: Question[] = [
-    {
-      id: 'q1',
-      category: 'GAD-7 Assessment (1/7)',
-      question: 'Feeling nervous, anxious or on edge over the last 2 weeks:',
-      type: 'select',
-      options: gad7Options
-    },
-    {
-      id: 'q2',
-      category: 'GAD-7 Assessment (2/7)',
-      question: 'Not being able to stop or control worrying:',
-      type: 'select',
-      options: gad7Options
-    },
-    {
-      id: 'q3',
-      category: 'GAD-7 Assessment (3/7)',
-      question: 'Worrying too much about different things:',
-      type: 'select',
-      options: gad7Options
-    },
-    {
-      id: 'q4',
-      category: 'GAD-7 Assessment (4/7)',
-      question: 'Trouble relaxing:',
-      type: 'select',
-      options: gad7Options
-    },
-    {
-      id: 'q5',
-      category: 'GAD-7 Assessment (5/7)',
-      question: 'Being so restless that it is hard to sit still:',
-      type: 'select',
-      options: gad7Options
-    },
-    {
-      id: 'q6',
-      category: 'GAD-7 Assessment (6/7)',
-      question: 'Becoming easily annoyed or irritable:',
-      type: 'select',
-      options: gad7Options
-    },
-    {
-      id: 'q7',
-      category: 'GAD-7 Assessment (7/7)',
-      question: 'Feeling afraid as if something awful might happen:',
-      type: 'select',
-      options: gad7Options
-    }
-  ];
+  useEffect(() => {
+    import('../../api/client').then(({ apiClient }) => {
+      apiClient.getAssessmentQuestions().then(res => {
+        if (res && res.success && res.questions && res.questions.length > 0) {
+          const dynamicQuestions: Question[] = res.questions.map((qText: string, index: number) => ({
+            id: `q${index + 1}`,
+            category: `Assessment (${index + 1}/7)`,
+            question: qText,
+            type: 'select',
+            options: gad7Options
+          }));
+          setQuestions(dynamicQuestions);
+          
+          const initialAnswers: any = {};
+          dynamicQuestions.forEach(q => { initialAnswers[q.id] = 0; });
+          setAnswers(initialAnswers);
+        } else {
+          // Fallback to default
+          const defaultQuestions: Question[] = [
+            { id: 'q1', category: 'Assessment (1/7)', question: 'Feeling nervous, anxious or on edge over the last 2 weeks:', type: 'select', options: gad7Options },
+            { id: 'q2', category: 'Assessment (2/7)', question: 'Not being able to stop or control worrying:', type: 'select', options: gad7Options },
+            { id: 'q3', category: 'Assessment (3/7)', question: 'Worrying too much about different things:', type: 'select', options: gad7Options },
+            { id: 'q4', category: 'Assessment (4/7)', question: 'Trouble relaxing:', type: 'select', options: gad7Options },
+            { id: 'q5', category: 'Assessment (5/7)', question: 'Being so restless that it is hard to sit still:', type: 'select', options: gad7Options },
+            { id: 'q6', category: 'Assessment (6/7)', question: 'Becoming easily annoyed or irritable:', type: 'select', options: gad7Options },
+            { id: 'q7', category: 'Assessment (7/7)', question: 'Feeling afraid as if something awful might happen:', type: 'select', options: gad7Options }
+          ];
+          setQuestions(defaultQuestions);
+          
+          const initialAnswers: any = {};
+          defaultQuestions.forEach(q => { initialAnswers[q.id] = 0; });
+          setAnswers(initialAnswers);
+        }
+        setIsLoading(false);
+      }).catch(err => {
+        console.error("Failed to load questions", err);
+        setIsLoading(false);
+      });
+    });
+  }, []);
+
+  if (isLoading || questions.length === 0) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto"></div>
+          <p className="mt-4 text-slate-500">Generating your personalized assessment...</p>
+        </div>
+      </div>
+    );
+  }
 
   const activeQuestion = questions[currentStep];
 
@@ -126,7 +121,11 @@ export const AIConsultation: React.FC = () => {
       setCurrentStep(prev => prev + 1);
     } else {
       // Calculate and save assessment via Context / API
-      const res = await submitAssessment(answers);
+      const formattedAnswers = questions.map(q => ({
+        questionText: q.question,
+        value: answers[q.id]
+      }));
+      const res = await submitAssessment({ answers: formattedAnswers });
       setResults(res);
     }
   };
@@ -427,7 +426,7 @@ export const AIConsultation: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <span className="text-[10px] text-slate-400 font-bold uppercase">Stress level</span>
-                  <div className="text-sm font-semibold text-slate-800">{results.stressLevel}</div>
+                  <div className={`text-sm font-semibold ${results.stressLevel?.toUpperCase() === 'HIGH' || results.stressLevel?.toUpperCase() === 'SEVERE' ? 'text-red-600' : 'text-slate-800'}`}>{results.stressLevel}</div>
                 </div>
                 <div className="space-y-1">
                   <span className="text-[10px] text-slate-400 font-bold uppercase">Sleep Quality</span>

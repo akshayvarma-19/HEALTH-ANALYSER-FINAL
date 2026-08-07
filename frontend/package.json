@@ -10,8 +10,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@livekit/components-react": "^2.9.23",
+    "@livekit/components-styles": "^1.2.0",
     "autoprefixer": "^10.5.4",
     "framer-motion": "^12.43.0",
+    "livekit-client": "^2.21.0",
     "lucide-react": "^1.28.0",
     "postcss": "^8.5.25",
     "react": "^19.2.8",

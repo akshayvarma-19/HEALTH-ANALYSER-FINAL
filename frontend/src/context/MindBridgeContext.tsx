@@ -208,7 +208,7 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [counselors, setCounselors] = useState<Counselor[]>(initialCounselors);
   
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && activeUser?.role === 'student') {
       apiClient.getStudentCounselors().then(data => {
         if (data && data.counselors && data.counselors.length > 0) {
           setCounselors(data.counselors);
@@ -217,10 +217,55 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         console.error('Failed to fetch real counselors, falling back to dummy data:', err);
       });
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, activeUser]);
 
   const [queue, setQueue] = useState<StudentQueueItem[]>(initialQueue);
   const [appointments, setAppointments] = useState<Appointment[]>(initialAppointments);
+  
+  useEffect(() => {
+    if (isAuthenticated && activeUser) {
+      if (activeUser.role === 'student') {
+        apiClient.getStudentAppointments().then(data => {
+          if (data && data.appointments && data.appointments.length > 0) {
+            setAppointments(data.appointments);
+          }
+        }).catch(err => console.error('Failed to fetch real appointments:', err));
+
+        apiClient.getDailyLogs().then(data => {
+          if (data && data.logs) {
+            setDailyLogs(data.logs);
+          }
+        }).catch(err => console.error('Failed to fetch real daily logs:', err));
+
+        apiClient.getAssessmentHistory().then(data => {
+          if (data && data.assessments) {
+            setAssessments(data.assessments);
+          }
+        }).catch(err => console.error('Failed to fetch real assessments:', err));
+      } else if (activeUser.role === 'counselor') {
+        apiClient.getCounselorAppointments().then(data => {
+          if (data && data.appointments && data.appointments.length > 0) {
+            setAppointments(data.appointments);
+          }
+        }).catch(err => console.error('Failed to fetch real counselor appointments:', err));
+
+        apiClient.getCounselorCases().then(data => {
+          if (data && data.cases) {
+            const allAssessments: any[] = [];
+            data.cases.forEach((c: any) => {
+              if (c.assessments) {
+                allAssessments.push(...c.assessments);
+              }
+            });
+            if (allAssessments.length > 0) {
+              setAssessments(allAssessments);
+            }
+          }
+        }).catch(err => console.error('Failed to fetch counselor cases:', err));
+      }
+    }
+  }, [isAuthenticated, activeUser]);
+
   const [assessments, setAssessments] = useState<WellnessAssessment[]>(initialAssessments);
   const [dailyLogs, setDailyLogs] = useState<DailyLog[]>(initialDailyLogs);
   const [badges, setBadges] = useState<Badge[]>(initialBadges);
@@ -438,12 +483,17 @@ export const MindBridgeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const updateAppointmentStatus = (appointmentId: string, status: Appointment['status']) => {
+    // Optimistic UI update
     setAppointments(prev => prev.map(ap => {
       if (ap.id === appointmentId) {
         return { ...ap, status };
       }
       return ap;
     }));
+
+    // Update backend
+    apiClient.updateAppointmentStatus(appointmentId, status)
+      .catch(err => console.error('Failed to update appointment status:', err));
   };
 
   // Counselor: Submit Complaint

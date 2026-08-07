@@ -37,7 +37,7 @@ export async function getCounselorAppointmentsController(req: AuthenticatedReque
     const triageItems: TriageAppointmentItem[] = rawAppointments.map(ap => {
       const ass = ap.assessment;
       return {
-        id: ap.id,
+        id: ap.appointmentCode || ap.id,
         appointmentCode: ap.appointmentCode || ap.id,
         studentId: ap.student.studentIdCode,
         studentName: ap.student.user.name,
@@ -71,9 +71,10 @@ export async function updateAppointmentStatusController(req: AuthenticatedReques
     const { status } = req.body; // Approved, Completed, Cancelled
 
     let dbStatus: 'PENDING' | 'APPROVED' | 'COMPLETED' | 'CANCELLED' = 'PENDING';
-    if (status === 'Approved') dbStatus = 'APPROVED';
-    else if (status === 'Completed') dbStatus = 'COMPLETED';
-    else if (status === 'Cancelled') dbStatus = 'CANCELLED';
+    const upStatus = status.toUpperCase();
+    if (upStatus === 'APPROVED') dbStatus = 'APPROVED';
+    else if (upStatus === 'COMPLETED') dbStatus = 'COMPLETED';
+    else if (upStatus === 'CANCELLED') dbStatus = 'CANCELLED';
 
     const updated = await prisma.appointment.updateMany({
       where: { OR: [{ id: idParam }, { appointmentCode: idParam }] },
@@ -218,6 +219,77 @@ export async function getCounselorComplaintsController(req: AuthenticatedRequest
         resolutionNote: c.resolutionNote,
         date: c.createdAt.toISOString().split('T')[0],
       })),
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
+  }
+}
+
+export async function getCounselorProfileController(req: AuthenticatedRequest, res: Response) {
+  try {
+    const counselorUserId = req.user?.userId;
+    const counselor = await prisma.counselor.findUnique({
+      where: { userId: counselorUserId },
+      include: { user: true },
+    });
+
+    if (!counselor) {
+      return res.status(404).json({ success: false, message: 'Counselor profile not found' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      profile: {
+        id: counselor.id,
+        name: counselor.user.name,
+        email: counselor.user.email,
+        employeeId: counselor.counselorCode,
+        specialties: counselor.specialties.split(',').map(s => s.trim()),
+        status: counselor.status,
+        availability: counselor.availability,
+        rating: counselor.rating,
+        languages: counselor.languages.split(',').map(l => l.trim()),
+      }
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
+  }
+}
+
+export async function updateCounselorProfileController(req: AuthenticatedRequest, res: Response) {
+  try {
+    const counselorUserId = req.user?.userId;
+    const { status, availability } = req.body;
+    
+    const counselor = await prisma.counselor.findUnique({ where: { userId: counselorUserId } });
+    if (!counselor) {
+      return res.status(404).json({ success: false, message: 'Counselor profile not found' });
+    }
+
+    const updateData: any = {};
+    if (status !== undefined) updateData.status = status;
+    if (availability !== undefined) updateData.availability = availability;
+
+    const updated = await prisma.counselor.update({
+      where: { id: counselor.id },
+      data: updateData,
+      include: { user: true }
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
+      profile: {
+        id: updated.id,
+        name: updated.user.name,
+        email: updated.user.email,
+        employeeId: updated.counselorCode,
+        specialties: updated.specialties.split(',').map(s => s.trim()),
+        status: updated.status,
+        availability: updated.availability,
+        rating: updated.rating,
+        languages: updated.languages.split(',').map(l => l.trim()),
+      }
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message || 'Internal server error' });

@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { CheckCircle, User, ShieldAlert, Clock } from 'lucide-react';
+import { apiClient } from '../../api/client';
 
 export const CounselorProfile: React.FC = () => {
   const [profile, setProfile] = useState({
-    name: 'Dr. Vivek Sharma',
-    email: 'vivek.sharma@campus.edu.in',
-    employeeId: 'EMP-COUN-04',
-    specialties: ['Academic Burnout', 'Career Placement Anxiety', 'Homesickness'],
+    name: 'Loading...',
+    email: 'Loading...',
+    employeeId: 'Loading...',
+    specialties: ['Loading...'],
     status: 'Available'
   });
 
@@ -18,11 +19,51 @@ export const CounselorProfile: React.FC = () => {
   });
 
   const [profileSaved, setProfileSaved] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const data = await apiClient.getCounselorProfile();
+        if (data.success && data.profile) {
+          setProfile({
+            name: data.profile.name,
+            email: data.profile.email,
+            employeeId: data.profile.employeeId,
+            specialties: data.profile.specialties,
+            status: data.profile.status
+          });
+          const timeParts = data.profile.availability.split(',');
+          if (timeParts.length >= 2) {
+            setTimings({
+              start: timeParts[0].trim().split(' - ')[0] || '09:00',
+              end: timeParts[timeParts.length - 1].trim().split(' - ')[1] || '17:00'
+            });
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch profile', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProfile();
+  }, []);
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setProfileSaved(true);
-    setTimeout(() => setProfileSaved(false), 2000);
+    try {
+      const availabilityStr = `${timings.start} - 12:00, 13:00 - ${timings.end}`;
+      await apiClient.updateCounselorProfile({
+        status: profile.status,
+        availability: availabilityStr
+      });
+      setProfileSaved(true);
+      setTimeout(() => setProfileSaved(false), 2000);
+    } catch (error) {
+      console.error('Failed to update profile', error);
+      alert('Failed to save profile');
+    }
   };
 
   return (
@@ -50,9 +91,9 @@ export const CounselorProfile: React.FC = () => {
                   <label className="block font-semibold text-slate-700">Full Name</label>
                   <input
                     type="text"
+                    disabled
                     value={profile.name}
-                    onChange={e => setProfile(p => ({ ...p, name: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none bg-slate-50 text-slate-500 cursor-not-allowed"
                   />
                 </div>
                 <div className="space-y-1">
@@ -89,7 +130,7 @@ export const CounselorProfile: React.FC = () => {
 
               <div className="pt-4 border-t border-slate-100 flex justify-end">
                 {profileSaved ? (
-                  <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2 rounded-lg font-bold flex items-center justify-center gap-1.5 animate-in fade-in">
+                  <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-2 rounded-lg font-bold flex items-center justify-center gap-1.5 animate-in fade-in text-xs">
                     <CheckCircle className="h-4 w-4" />
                     <span>Shift parameters saved successfully.</span>
                   </div>
@@ -97,6 +138,7 @@ export const CounselorProfile: React.FC = () => {
                   <Button
                     type="submit"
                     variant="primary"
+                    disabled={loading}
                     className="py-2 px-5 font-semibold"
                   >
                     Save Profile

@@ -66,14 +66,17 @@ export const AppointmentBooking: React.FC = () => {
   };
 
   // Get student's appointments
-  const upcomingList = appointments.filter(
+  const studentAppointments = appointments.filter(
     ap => ap.studentId === activeUser.id || ap.studentId === 'STU-101' || ap.studentId === 'STU-102'
   );
 
-  const mockPastHistory = [
-    { id: 'ap-hist-1', name: 'Dr. Vivek Sharma', date: '2026-07-15', time: '11:00 - 12:00', mode: 'In-Person', status: 'Completed' },
-    { id: 'ap-hist-2', name: 'Dr. Ananya Sen', date: '2026-06-20', time: '09:00 - 10:00', mode: 'Video', status: 'Completed' },
-  ];
+  const upcomingList = studentAppointments.filter(
+    ap => ['PENDING', 'APPROVED'].includes(ap.status.toUpperCase())
+  );
+
+  const historyList = studentAppointments.filter(
+    ap => ['COMPLETED', 'CANCELLED'].includes(ap.status.toUpperCase())
+  );
 
   return (
     <div className="space-y-6">
@@ -297,7 +300,7 @@ export const AppointmentBooking: React.FC = () => {
               <span>No scheduled sessions. Book a slot above.</span>
             </div>
           ) : (
-            <Table headers={['Counselor', 'Date', 'Time Slot', 'Mode', 'Status']}>
+            <Table headers={['Counselor', 'Date', 'Time Slot', 'Mode', 'Status', 'Action']}>
               {upcomingList.map(ap => {
                 const counselor = counselors.find(c => c.id === ap.counselorId);
                 return (
@@ -309,9 +312,21 @@ export const AppointmentBooking: React.FC = () => {
                       <Badge variant="primary" className="uppercase">{ap.mode}</Badge>
                     </td>
                     <td className="px-6 py-4">
-                      <Badge variant={ap.status === 'Approved' ? 'success' : 'warning'}>
-                        {ap.status === 'Approved' ? 'Confirmed' : 'Pending Approval'}
+                      <Badge variant={ap.status.toUpperCase() === 'APPROVED' ? 'success' : 'warning'}>
+                        {ap.status.toUpperCase() === 'APPROVED' ? 'Confirmed' : 'Pending Approval'}
                       </Badge>
+                    </td>
+                    <td className="px-6 py-4">
+                      {(ap.status.toLowerCase() === 'approved' || ap.status.toLowerCase() === 'pending') && ap.mode.toLowerCase() === 'video' ? (
+                        <button
+                          onClick={() => window.open(`/student/session/${ap.id}`, '_blank')}
+                          className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-1.5 rounded-lg font-medium transition-colors shadow-sm"
+                        >
+                          Join Session
+                        </button>
+                      ) : (
+                        <span className="text-slate-400 text-xs italic">-</span>
+                      )}
                     </td>
                   </tr>
                 );
@@ -319,21 +334,32 @@ export const AppointmentBooking: React.FC = () => {
             </Table>
           )
         ) : (
-          <Table headers={['Counselor', 'Date', 'Time Slot', 'Mode', 'Status']}>
-            {mockPastHistory.map(h => (
-              <tr key={h.id}>
-                <td className="px-6 py-4 font-bold text-slate-900">{h.name}</td>
-                <td className="px-6 py-4 font-semibold text-slate-700">{h.date}</td>
-                <td className="px-6 py-4">{h.time}</td>
-                <td className="px-6 py-4">
-                  <Badge variant="primary" className="uppercase">{h.mode}</Badge>
-                </td>
-                <td className="px-6 py-4">
-                  <Badge variant="neutral">{h.status}</Badge>
-                </td>
-              </tr>
-            ))}
-          </Table>
+          historyList.length === 0 ? (
+            <div className="py-6 text-center text-xs text-slate-500">
+              No past sessions found.
+            </div>
+          ) : (
+            <Table headers={['Counselor', 'Date', 'Time Slot', 'Mode', 'Status']}>
+              {historyList.map(ap => {
+                const counselor = counselors.find(c => c.id === ap.counselorId);
+                return (
+                  <tr key={ap.id}>
+                    <td className="px-6 py-4 font-bold text-slate-900">{counselor?.name || 'Counselor'}</td>
+                    <td className="px-6 py-4 font-semibold text-slate-700">{ap.date}</td>
+                    <td className="px-6 py-4">{ap.timeSlot}</td>
+                    <td className="px-6 py-4">
+                      <Badge variant="primary" className="uppercase">{ap.mode}</Badge>
+                    </td>
+                    <td className="px-6 py-4">
+                      <Badge variant={ap.status.toUpperCase() === 'COMPLETED' ? 'success' : 'danger'}>
+                        {ap.status}
+                      </Badge>
+                    </td>
+                  </tr>
+                );
+              })}
+            </Table>
+          )
         )}
       </Card>
     </div>

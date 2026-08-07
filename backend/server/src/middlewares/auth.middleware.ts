@@ -23,8 +23,9 @@ export function authenticateJWT(req: AuthenticatedRequest, res: Response, next: 
 
 export function authorizeRoles(...allowedRoles: ('STUDENT' | 'COUNSELOR' | 'INSTITUTION')[]) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    if (!req.user || !allowedRoles.includes(req.user.role)) {
-      return res.status(403).json({ success: false, message: 'Forbidden: Insufficient privileges' });
+    if (!req.user || !allowedRoles.includes(req.user.role as any)) {
+      console.error(`Authorization failed. Expected one of: ${allowedRoles}, Got: ${req.user?.role}`);
+      return res.status(403).json({ success: false, message: `Forbidden: Insufficient privileges. Expected ${allowedRoles.join(',')}, got ${req.user?.role}` });
     }
     next();
   };

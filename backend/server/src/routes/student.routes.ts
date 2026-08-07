@@ -3,6 +3,7 @@ import { authenticateJWT, authorizeRoles } from '../middlewares/auth.middleware'
 import {
   submitAssessmentController,
   getAssessmentHistoryController,
+  getAssessmentQuestionsController,
   bookAppointmentController,
   getStudentAppointmentsController,
   addDailyLogController,
@@ -17,6 +18,7 @@ router.use(authorizeRoles('STUDENT'));
 
 router.post('/assessment', submitAssessmentController);
 router.get('/assessments', getAssessmentHistoryController);
+router.get('/assessment-questions', getAssessmentQuestionsController);
 router.post('/appointments', bookAppointmentController);
 router.get('/appointments', getStudentAppointmentsController);
 router.post('/daily-log', addDailyLogController);

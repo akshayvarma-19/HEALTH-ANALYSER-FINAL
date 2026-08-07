@@ -155,6 +155,14 @@ class ApiClient {
     });
   }
 
+  public async getAssessmentHistory(): Promise<any> {
+    return this.request('/student/assessments');
+  }
+
+  public async getAssessmentQuestions(): Promise<any> {
+    return this.request('/student/assessment-questions');
+  }
+
   public async bookAppointment(appointment: { counselorId?: string; date: string; timeSlot: string; mode?: string }): Promise<any> {
     return this.request('/student/appointments', {
       method: 'POST',
@@ -177,6 +185,14 @@ class ApiClient {
     return this.request('/student/counselors');
   }
 
+  public async getStudentAppointments(): Promise<any> {
+    return this.request('/student/appointments');
+  }
+
+  public async getLiveKitToken(roomName: string): Promise<any> {
+    return this.request(`/chat/livekit-token?room=${encodeURIComponent(roomName)}`);
+  }
+
   // Counselor API
   public async getCounselorAppointments(): Promise<any> {
     return this.request('/counselor/appointments');
@@ -185,7 +201,7 @@ class ApiClient {
   public async updateAppointmentStatus(appointmentId: string, status: string): Promise<any> {
     return this.request(`/counselor/appointments/${appointmentId}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status: status.toUpperCase() }),
     });
   }
 
@@ -202,6 +218,17 @@ class ApiClient {
 
   public async getCounselorComplaints(): Promise<any> {
     return this.request('/counselor/complaints');
+  }
+
+  public async getCounselorProfile(): Promise<any> {
+    return this.request('/counselor/profile');
+  }
+
+  public async updateCounselorProfile(data: { status?: string; availability?: string }): Promise<any> {
+    return this.request('/counselor/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
   }
 
   // Institution API

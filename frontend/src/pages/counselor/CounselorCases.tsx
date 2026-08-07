@@ -61,7 +61,14 @@ export const CounselorCases: React.FC = () => {
           <Button
             size="sm"
             className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-2 px-4 py-2 shadow-sm"
-            onClick={() => setIsSessionActive(true)}
+            onClick={() => {
+              const activeAp = appointments.find(ap => ap.studentId === selectedCaseId && ap.status.toUpperCase() === 'APPROVED');
+              if (activeAp) {
+                window.open(`/counselor/session/${activeAp.id}`, '_blank');
+              } else {
+                alert('No active/approved appointment found for this student to join.');
+              }
+            }}
           >
             <Video className="h-4 w-4" />
             <span>Join Tele-Session</span>
@@ -128,7 +135,14 @@ export const CounselorCases: React.FC = () => {
                   <Button
                     size="sm"
                     className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5"
-                    onClick={() => setIsSessionActive(true)}
+                    onClick={() => {
+                      const activeAp = appointments.find(ap => ap.studentId === selectedCaseId && ap.status.toUpperCase() === 'APPROVED');
+                      if (activeAp) {
+                        window.open(`/counselor/session/${activeAp.id}`, '_blank');
+                      } else {
+                        alert('No active/approved appointment found for this student to join.');
+                      }
+                    }}
                   >
                     <Video className="h-3.5 w-3.5" />
                     <span>Join Session</span>
@@ -275,46 +289,6 @@ export const CounselorCases: React.FC = () => {
           </Card>
         </div>
       </div>
-
-      {/* Live Tele-Session Video Modal */}
-      {isSessionActive && (
-        <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4 text-white relative shadow-2xl">
-            <button
-              onClick={() => setIsSessionActive(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white"
-            >
-              <X className="h-5 w-5" />
-            </button>
-
-            <div className="flex items-center gap-2 text-indigo-400 font-bold text-sm">
-              <Video className="h-5 w-5 animate-pulse text-indigo-400" />
-              <span>Live Virtual Counseling Room — {selectedCaseId}</span>
-            </div>
-
-            <div className="h-64 bg-slate-950 border border-slate-800 rounded-xl flex flex-col items-center justify-center gap-3 relative overflow-hidden">
-              <div className="absolute top-3 left-3 bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1">
-                <span className="h-2 w-2 bg-red-500 rounded-full animate-ping" />
-                <span>LIVE SESSION CONNECTED</span>
-              </div>
-              <div className="h-20 w-20 bg-indigo-600/30 text-indigo-400 rounded-full flex items-center justify-center text-3xl font-extrabold border border-indigo-500/40">
-                {selectedCaseId}
-              </div>
-              <p className="text-xs text-slate-400">Encrypted HD Video & Audio Stream Active</p>
-            </div>
-
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-xs text-slate-400">Session duration: 00:04:12</span>
-              <Button
-                className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-4 py-2"
-                onClick={() => setIsSessionActive(false)}
-              >
-                End Tele-Consultation
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

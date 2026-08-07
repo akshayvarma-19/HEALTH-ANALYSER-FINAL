@@ -6,12 +6,17 @@ import {
   getAssignedStudentsCasesController,
   submitCounselorComplaintController,
   getCounselorComplaintsController,
+  getCounselorProfileController,
+  updateCounselorProfileController,
 } from '../controllers/counselor.controller';
 
 const router = Router();
 
 router.use(authenticateJWT);
 router.use(authorizeRoles('COUNSELOR'));
+
+router.get('/profile', getCounselorProfileController);
+router.patch('/profile', updateCounselorProfileController);
 
 router.get('/appointments', getCounselorAppointmentsController);
 router.patch('/appointments/:id/status', updateAppointmentStatusController);

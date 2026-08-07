@@ -23,6 +23,8 @@ import AIChat from './pages/student/AIChat';
 import DailyWellness from './pages/student/DailyWellness';
 import StudentProfile from './pages/student/StudentProfile';
 
+import SessionRoom from './pages/SessionRoom';
+
 // Counselor Pages
 import CounselorDashboard from './pages/counselor/CounselorDashboard';
 import CounselorQueue from './pages/counselor/CounselorQueue';
@@ -65,6 +67,7 @@ export const App: React.FC = () => {
               <Route path="dashboard" element={<Navigate to="/student" replace />} />
               <Route path="assessment" element={<AIConsultation />} />
               <Route path="appointments" element={<AppointmentBooking />} />
+              <Route path="session/:id" element={<SessionRoom />} />
               <Route path="chat" element={<AIChat />} />
               <Route path="wellness" element={<DailyWellness />} />
               <Route path="profile" element={<StudentProfile />} />
@@ -79,6 +82,7 @@ export const App: React.FC = () => {
               <Route path="dashboard" element={<Navigate to="/counselor" replace />} />
               <Route path="queue" element={<CounselorQueue />} />
               <Route path="appointments" element={<CounselorAppointments />} />
+              <Route path="session/:id" element={<SessionRoom />} />
               <Route path="cases" element={<CounselorCases />} />
               <Route path="complaints" element={<CounselorComplaints />} />
               <Route path="notes" element={<CounselorNotes />} />

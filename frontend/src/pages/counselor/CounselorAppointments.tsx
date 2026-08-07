@@ -18,9 +18,14 @@ export const CounselorAppointments: React.FC = () => {
   const getStudentRisk = (studentId: string) => {
     const studentAssessment = assessments.find(a => a.studentId === studentId);
     if (!studentAssessment) return { level: 'Medium', variant: 'warning' as const };
-    if (studentAssessment.isCrisis || studentAssessment.wellnessScore < 50) return { level: 'High', variant: 'danger' as const };
-    if (studentAssessment.wellnessScore < 70) return { level: 'Medium', variant: 'warning' as const };
-    return { level: 'Low', variant: 'success' as const };
+    
+    const dbPriority = studentAssessment.riskPriority?.toUpperCase();
+    if (dbPriority === 'HIGH' || studentAssessment.isCrisis) return { level: 'High', variant: 'danger' as const };
+    if (dbPriority === 'MEDIUM') return { level: 'Medium', variant: 'warning' as const };
+    if (dbPriority === 'LOW') return { level: 'Low', variant: 'success' as const };
+    
+    // Fallback just in case
+    return { level: 'Medium', variant: 'warning' as const };
   };
 
   return (
@@ -80,12 +85,12 @@ export const CounselorAppointments: React.FC = () => {
                     <Badge variant="primary" className="uppercase">{ap.mode}</Badge>
                   </td>
                   <td className="px-6 py-4">
-                    <Badge variant={ap.status === 'Approved' ? 'success' : ap.status === 'Completed' ? 'neutral' : 'warning'}>
+                    <Badge variant={ap.status.toLowerCase() === 'approved' ? 'success' : ap.status.toLowerCase() === 'completed' ? 'neutral' : 'warning'}>
                       {ap.status}
                     </Badge>
                   </td>
                   <td className="px-6 py-4 flex gap-2">
-                    {ap.status === 'Pending' && (
+                    {ap.status.toLowerCase() === 'pending' && (
                       <>
                         <Button
                           variant="primary"
@@ -107,18 +112,32 @@ export const CounselorAppointments: React.FC = () => {
                         </Button>
                       </>
                     )}
-                    {ap.status === 'Approved' && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="py-1 px-2.5 text-[10px] gap-1 font-semibold"
-                        onClick={() => handleStatusChange(ap.id, 'Completed')}
-                      >
-                        <CheckCircle className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>Complete Session</span>
-                      </Button>
+                    {(ap.status.toLowerCase() === 'approved' || ap.status.toLowerCase() === 'pending') && (
+                      <>
+                        {ap.mode.toLowerCase() === 'video' && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            className="py-1 px-2.5 text-[10px] gap-1 font-semibold bg-indigo-600 hover:bg-indigo-700 text-white"
+                            onClick={() => window.open(`/counselor/session/${ap.id}`, '_blank')}
+                          >
+                            <span>Join Session</span>
+                          </Button>
+                        )}
+                        {ap.status.toLowerCase() === 'approved' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="py-1 px-2.5 text-[10px] gap-1 font-semibold"
+                            onClick={() => handleStatusChange(ap.id, 'Completed')}
+                          >
+                            <CheckCircle className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>Complete Session</span>
+                          </Button>
+                        )}
+                      </>
                     )}
-                    {(ap.status === 'Completed' || ap.status === 'Cancelled') && (
+                    {(ap.status.toLowerCase() === 'completed' || ap.status.toLowerCase() === 'cancelled') && (
                       <span className="text-slate-400 italic text-[10px]">Completed</span>
                     )}
                   </td>

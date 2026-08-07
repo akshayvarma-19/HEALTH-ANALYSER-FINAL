@@ -3,16 +3,13 @@ import { z } from 'zod';
 import { prisma } from '../config/db';
 import { AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { logger } from '../config/logger';
-import { evaluateAssessment } from '../services/gemini.service';
+import { evaluateAssessment, generateFollowUpQuestions } from '../services/gemini.service';
 
-const gad7Schema = z.object({
-  q1: z.number().min(0).max(3),
-  q2: z.number().min(0).max(3),
-  q3: z.number().min(0).max(3),
-  q4: z.number().min(0).max(3),
-  q5: z.number().min(0).max(3),
-  q6: z.number().min(0).max(3),
-  q7: z.number().min(0).max(3),
+const dynamicAssessmentSchema = z.object({
+  answers: z.array(z.object({
+    questionText: z.string(),
+    value: z.number().min(0).max(3),
+  })).length(7),
 });
 
 const appointmentSchema = z.object({
@@ -42,12 +39,12 @@ export async function submitAssessmentController(req: AuthenticatedRequest, res:
       return res.status(404).json({ success: false, message: 'Student profile not found' });
     }
 
-    const parseResult = gad7Schema.safeParse(req.body);
+    const parseResult = dynamicAssessmentSchema.safeParse(req.body);
     if (!parseResult.success) {
-      return res.status(400).json({ success: false, message: 'Invalid GAD-7 answers', errors: parseResult.error.flatten() });
+      return res.status(400).json({ success: false, message: 'Invalid assessment answers', errors: parseResult.error.flatten() });
     }
 
-    const answersInput = parseResult.data;
+    const answersInput = parseResult.data.answers;
 
     // Fetch the latest daily mood to provide extra context to Gemini
     const latestLog = await prisma.dailyWellnessLog.findFirst({
@@ -56,8 +53,10 @@ export async function submitAssessmentController(req: AuthenticatedRequest, res:
     });
     const dailyMood = latestLog ? latestLog.mood : null;
 
-    // Call Gemini API to generate personalized summary, suggestions, and scores
-    const aiEvaluation = await evaluateAssessment(answersInput, dailyMood, student.user.name, student.studentIdCode);
+    const evaluationFormat = answersInput.map(a => ({ question: a.questionText, answer: a.value }));
+
+    // Call Gemini/Groq API to generate personalized summary, suggestions, and scores
+    const aiEvaluation = await evaluateAssessment(evaluationFormat, dailyMood, student.user.name, student.studentIdCode);
     
     if (!aiEvaluation) {
       return res.status(500).json({ success: false, message: 'AI Assessment Service is currently unavailable. Please try again later.' });
@@ -84,15 +83,12 @@ export async function submitAssessmentController(req: AuthenticatedRequest, res:
         confidence: 95,
         isCrisis: gad7Calc.isCrisis,
         answers: {
-          create: [
-            { questionId: 'q1', questionText: 'Feeling nervous, anxious or on edge', scoreValue: answersInput.q1, answerLabel: getAnswerLabel(answersInput.q1) },
-            { questionId: 'q2', questionText: 'Unable to stop worrying', scoreValue: answersInput.q2, answerLabel: getAnswerLabel(answersInput.q2) },
-            { questionId: 'q3', questionText: 'Worrying too much', scoreValue: answersInput.q3, answerLabel: getAnswerLabel(answersInput.q3) },
-            { questionId: 'q4', questionText: 'Trouble relaxing', scoreValue: answersInput.q4, answerLabel: getAnswerLabel(answersInput.q4) },
-            { questionId: 'q5', questionText: 'Restlessness', scoreValue: answersInput.q5, answerLabel: getAnswerLabel(answersInput.q5) },
-            { questionId: 'q6', questionText: 'Easily annoyed or irritable', scoreValue: answersInput.q6, answerLabel: getAnswerLabel(answersInput.q6) },
-            { questionId: 'q7', questionText: 'Feeling afraid something awful might happen', scoreValue: answersInput.q7, answerLabel: getAnswerLabel(answersInput.q7) },
-          ],
+          create: answersInput.map((ans, idx) => ({
+            questionId: `q${idx + 1}`,
+            questionText: ans.questionText,
+            scoreValue: ans.value,
+            answerLabel: getAnswerLabel(ans.value),
+          })),
         },
       },
       include: { answers: true },
@@ -127,6 +123,40 @@ function getAnswerLabel(val: number): string {
     case 2: return 'More than half the days';
     case 3: return 'Nearly every day';
     default: return 'Not at all';
+  }
+}
+
+export async function getAssessmentQuestionsController(req: AuthenticatedRequest, res: Response) {
+  try {
+    const studentUserId = req.user?.userId;
+    const student = await prisma.student.findUnique({ where: { userId: studentUserId }, include: { user: true } });
+
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student profile not found' });
+    }
+
+    const previousAssessment = await prisma.assessment.findFirst({
+      where: { studentId: student.id },
+      orderBy: { createdAt: 'desc' },
+      include: { answers: true }
+    });
+
+    if (!previousAssessment) {
+      return res.status(200).json({ success: true, questions: [] }); // Empty means use default
+    }
+
+    let context = `Previous GAD-7 Score: ${previousAssessment.gad7Score}/21\n`;
+    context += `AI Summary: ${previousAssessment.aiSummary}\n`;
+    context += `Previous Answers:\n`;
+    previousAssessment.answers.forEach(a => {
+      context += `- ${a.questionText}: ${a.answerLabel}\n`;
+    });
+
+    const questions = await generateFollowUpQuestions(student.user.name, context);
+
+    return res.status(200).json({ success: true, questions });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 }
 
@@ -368,9 +398,9 @@ export async function getStudentCounselorsController(req: AuthenticatedRequest, 
       specialties: c.specialties.split(',').map(s => s.trim()),
       availability: c.availability.split(',').map(a => a.trim()),
       image: c.image || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=200&h=200',
-      rating: 4.8,
-      languages: ['English', 'Hindi'],
-      status: 'Available'
+      rating: c.rating,
+      languages: c.languages.split(',').map(l => l.trim()),
+      status: c.status
     }));
 
     return res.status(200).json({

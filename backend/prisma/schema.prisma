@@ -108,6 +108,9 @@ model Counselor {
   image         String?
   specialties   String        @default("General Counseling, Stress Management")
   availability  String        @default("09:00 - 10:00, 11:00 - 12:00, 14:00 - 15:00")
+  rating        Float         @default(4.8)
+  languages     String        @default("English")
+  status        String        @default("Available")
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
